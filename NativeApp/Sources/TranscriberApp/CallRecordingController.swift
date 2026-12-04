@@ -25,7 +25,10 @@ final class CallRecordingController {
     var error: String?
     var pending: [CallRecordingItem] = []
     var modelReady = false
-    var canStart: Bool { modelReady && phase == .idle && !shuttingDown }
+    var canStart: Bool { modelReady && (phase == .idle || phase == .transcribing) && !shuttingDown }
+    private(set) var automaticEnabled = false
+    private(set) var automaticStatus = "Automatic recording is off"
+    private(set) var automaticRecording = false
     var isRecording: Bool { [.starting, .recording, .stopping].contains(phase) }
     private let location: EngineLocation
     private let root: URL
@@ -34,6 +37,14 @@ final class CallRecordingController {
     private var task: Task<Void, Never>?
     private var ticker: Task<Void, Never>?
     private var process: EngineProcess?
+    private var processingTask: Task<Void, Never>?
+    private var recoveryTask: Task<Void, Never>?
+    private var queuedIDs: [String] = []
+    private var processingID: String?
+    private var automaticMonitor: Task<Void, Never>?
+    private var detection = AutomaticCallDetection()
+    private var automaticGeneration = UUID()
+    private let persistPreference: Bool
     private var shuttingDown = false
     var completed: (() async -> Void)?
     private var sleepObserver: NSObjectProtocol?
@@ -42,18 +53,27 @@ final class CallRecordingController {
     init(location: EngineLocation, preview: Bool) {
         self.location = location
         self.preview = preview
+        persistPreference = !preview && location.dataRoot == nil
+        automaticEnabled = persistPreference && UserDefaults.standard.bool(forKey: "automaticCallRecording")
         root = (location.dataRoot ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/WhatsAppTranscriber"))
             .appendingPathComponent("recordings", isDirectory: true)
         sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.stop(reason: "Recording stopped because this Mac is going to sleep.") }
         }
         audioObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.stop(reason: "Recording stopped because the audio device changed.") }
+            Task { @MainActor in
+                guard self?.phase == .recording else { return }
+                self?.stop(reason: "Recording stopped because the audio device changed.")
+            }
         }
     }
 
-    func start() {
+    func start() { beginRecording(automatically: false) }
+
+    private func beginRecording(automatically: Bool) {
         guard canStart else { return }
+        automaticRecording = automatically
+        let generation = automaticGeneration
         error = nil
         if preview { setPreviewPhase(.recording); return }
         phase = .starting
@@ -63,15 +83,31 @@ final class CallRecordingController {
                     throw EngineError.message("Allow microphone access for Transcriber in System Settings → Privacy & Security → Microphone.")
                 }
                 try Task.checkCancellation()
+                if automatically {
+                    let activity = await Task.detached { CallAudioRecorder.whatsAppActivity() }.value
+                    try Task.checkCancellation()
+                    guard !shuttingDown, automaticEnabled, automaticGeneration == generation, activity == .duplex else {
+                        automaticRecording = false
+                        phase = processingID == nil ? .idle : .transcribing
+                        return
+                    }
+                }
                 _ = try await recorder.start(in: root)
-                if shuttingDown || Task.isCancelled { _ = try? await recorder.stop(); phase = .idle; return }
+                if shuttingDown || Task.isCancelled || (automatically && (!automaticEnabled || automaticGeneration != generation)) {
+                    try? await recorder.discard()
+                    automaticRecording = false
+                    phase = processingID == nil ? .idle : .transcribing
+                    await refreshPending()
+                    return
+                }
                 startedAt = Date()
                 elapsedSeconds = 0
                 phase = .recording
                 startTimer()
             } catch {
                 self.error = error.localizedDescription
-                phase = .idle
+                automaticRecording = false
+                phase = processingID == nil ? .idle : .transcribing
                 await refreshPending()
             }
         }
@@ -95,20 +131,24 @@ final class CallRecordingController {
         }
     }
 
-    func stop(reason: String? = nil) {
+    func stop(reason: String? = nil, suppressAutomatic: Bool = true) {
+        if suppressAutomatic { detection.suppress() }
+        automaticGeneration = UUID()
+        if phase == .starting && automaticRecording { task?.cancel(); return }
         guard phase == .recording else { return }
+        automaticRecording = false
         ticker?.cancel()
         phase = .stopping
         if preview { phase = .transcribing; return }
         task = Task {
             do {
                 let id = try await recorder.stop(reason: reason)
-                phase = .idle
+                phase = processingID == nil ? .idle : .transcribing
                 if let reason { error = reason }
-                if let id, !shuttingDown { await transcribe(id: id) }
+                if let id, !shuttingDown { enqueue(id: id) }
             } catch {
                 self.error = error.localizedDescription
-                phase = .idle
+                phase = processingID == nil ? .idle : .transcribing
             }
             await refreshPending()
         }
@@ -125,28 +165,45 @@ final class CallRecordingController {
     }
 
     func resumeSaved() {
-        guard task == nil else { return }
-        task = Task { await processSaved() }
+        guard recoveryTask == nil else { return }
+        startAutomaticMonitor()
+        recoveryTask = Task { await processSaved() }
     }
 
     private func processSaved() async {
         guard !preview else { return }
         await refreshPending()
         for item in pending where ["ready", "processing"].contains(item.state) {
-            guard phase == .idle, modelReady, !shuttingDown else { break }
-            await transcribe(id: item.id)
+            guard modelReady, !shuttingDown else { break }
+            enqueue(id: item.id)
         }
         await refreshPending()
     }
 
     func retry(id: String) {
         guard canStart else { return }
-        phase = .transcribing
-        task = Task { await transcribe(id: id); await refreshPending() }
+        error = nil
+        enqueue(id: id)
+    }
+
+    private func enqueue(id: String) {
+        guard !shuttingDown, processingID != id, !queuedIDs.contains(id) else { return }
+        queuedIDs.append(id)
+        guard processingTask == nil else { return }
+        processingTask = Task {
+            while !queuedIDs.isEmpty && !Task.isCancelled && !shuttingDown {
+                let next = queuedIDs.removeFirst()
+                processingID = next
+                await transcribe(id: next)
+                processingID = nil
+                await refreshPending()
+            }
+            processingTask = nil
+        }
     }
 
     private func transcribe(id: String) async {
-        phase = .transcribing
+        if phase == .idle { phase = .transcribing }
         let process = EngineProcess(location: location, command: "call-process", extra: ["--input", id])
         self.process = process
         let message = CallProcessResult()
@@ -160,7 +217,7 @@ final class CallRecordingController {
             if !shuttingDown { await completed?() }
         } catch { if !shuttingDown { self.error = error.localizedDescription } }
         self.process = nil
-        phase = .idle
+        if phase == .transcribing { phase = .idle }
     }
 
     func discard(id: String) {
@@ -180,19 +237,73 @@ final class CallRecordingController {
     func shutdown() async {
         shuttingDown = true
         ticker?.cancel()
+        automaticMonitor?.cancel()
+        recoveryTask?.cancel()
+        processingTask?.cancel()
         task?.cancel()
+        let waitingForStart = phase == .starting
+        if !waitingForStart {
+            if isRecording { _ = try? await recorder.stop(reason: "Recording saved when Transcriber quit.") }
+            await task?.value
+        }
         if let process { await Task.detached { process.stop() }.value }
-        await task?.value
-        if isRecording { _ = try? await recorder.stop(reason: "Recording saved when Transcriber quit.") }
+        await recoveryTask?.value
+        await processingTask?.value
         phase = .idle
         if let sleepObserver { NSWorkspace.shared.notificationCenter.removeObserver(sleepObserver) }
         if let audioObserver { NotificationCenter.default.removeObserver(audioObserver) }
+    }
+
+    func setAutomaticEnabled(_ enabled: Bool) {
+        automaticEnabled = enabled
+        if persistPreference { UserDefaults.standard.set(enabled, forKey: "automaticCallRecording") }
+        automaticGeneration = UUID()
+        detection = AutomaticCallDetection()
+        automaticMonitor?.cancel()
+        automaticMonitor = nil
+        if enabled {
+            automaticStatus = "Waiting for WhatsApp to be idle"
+            startAutomaticMonitor()
+        }
+        else {
+            automaticStatus = "Automatic recording is off"
+            if automaticRecording { stop(reason: "Automatic recording was turned off.") }
+        }
+    }
+
+    private func startAutomaticMonitor() {
+        guard automaticEnabled, automaticMonitor == nil, !preview, !shuttingDown else { return }
+        automaticStatus = "Waiting for WhatsApp to be idle"
+        automaticMonitor = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, !self.shuttingDown, self.automaticEnabled else { return }
+                let activity = await Task.detached(priority: .utility) { CallAudioRecorder.whatsAppActivity() }.value
+                guard !Task.isCancelled, self.automaticEnabled else { return }
+                switch activity {
+                case .unknown: self.automaticStatus = "WhatsApp audio status is unavailable"
+                case .inactive: self.automaticStatus = "Watching for the next call"
+                default: self.automaticStatus = self.automaticRecording ? "Automatically recording WhatsApp audio" : "Watching WhatsApp audio activity"
+                }
+                let action = self.detection.update(activity, now: ProcessInfo.processInfo.systemUptime,
+                    recording: self.automaticRecording && self.isRecording, canStart: self.canStart)
+                switch action {
+                case .start: self.beginRecording(automatically: true)
+                case .stop: self.stop(reason: activity == .unknown ? "Recording stopped because WhatsApp audio status was lost." : nil, suppressAutomatic: activity == .unknown)
+                case .none: break
+                }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
     }
 
     func setPreviewPhase(_ phase: CallRecordingPhase) {
         guard preview else { return }
         modelReady = true
         self.phase = phase
+        if automaticEnabled {
+            automaticRecording = phase == .recording
+            automaticStatus = automaticRecording ? "Automatically recording WhatsApp audio" : "Watching for the next call"
+        }
         startedAt = Date().addingTimeInterval(-83)
         elapsedSeconds = 83
     }

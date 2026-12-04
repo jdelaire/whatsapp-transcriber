@@ -97,3 +97,11 @@ Recording captures WhatsApp output and the Mac’s selected microphone. The micr
 Audio is deleted after the transcript is saved. Failed transcription keeps the recording for Retry; incomplete capture can be inspected or deleted under **Show saved recordings**. Permission changes are under System Settings → Privacy & Security → Microphone and Screen & System Audio Recording.
 
 Synthetic capture, audio conversion, mixing, and job recovery are tested. Capturing both sides of an actual WhatsApp call and Bluetooth route changes still require live validation.
+
+### Automatic call recording
+
+Turn on **Automatically record** in the call recording card to opt in. The preference is saved; it starts off. Transcriber waits for WhatsApp to be idle, then starts after two seconds of simultaneous microphone and playback activity in the WhatsApp process. It stops after three seconds with both inactive, or after five seconds when audio status cannot be read. Manual Stop suppresses restarting until WhatsApp is idle again. Turning the setting off stops an automatically started recording but leaves a manually started one alone.
+
+Detection uses local audio activity, not a WhatsApp call event. Ringing, voice-note recording, or other WhatsApp audio activity may also trigger it if both streams are active. Phone-only calls do not activate the Mac’s WhatsApp audio streams. A call already active when the app starts or the setting is enabled is not recorded automatically; use Start recording. Recording can continue through mute while either stream stays active.
+
+Call transcription runs separately, so the next recording can begin while the previous transcript is processing. Microphone and system audio permissions are still required. Detection timings and lifecycle transitions are tested with simulated activity; real incoming/outgoing calls, ringing, mute, and hangup remain unverified.

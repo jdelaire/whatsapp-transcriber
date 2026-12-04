@@ -117,6 +117,7 @@ public actor CallAudioRecorder {
     }
 
     public func start(in root: URL) throws -> String {
+        try Task.checkCancellation()
         guard folder == nil else { throw EngineError.message("A call is already recording.") }
         let targets = try Self.whatsAppProcesses()
         guard !targets.isEmpty else { throw EngineError.message("Open WhatsApp on this Mac and connect your call before recording.") }
@@ -175,17 +176,29 @@ public actor CallAudioRecorder {
             self.engine = engine
             origin = mach_absolute_time()
             startedAt = Date()
+            try Task.checkCancellation()
             try engine.start()
+            try Task.checkCancellation()
             try audioCheck(AudioDeviceStart(device, callback))
             running = true
             try writeManifest(state: "recording")
             return id
         } catch {
             cleanup()
-            try? writeManifest(state: "failed", error: error.localizedDescription)
+            if error is CancellationError { try? FileManager.default.removeItem(at: directory) }
+            else { try? writeManifest(state: "failed", error: error.localizedDescription) }
             folder = nil
             throw error
         }
+    }
+
+    public func discard() throws {
+        guard let folder else { return }
+        cleanup()
+        self.folder = nil
+        remote = nil
+        microphone = nil
+        try FileManager.default.removeItem(at: folder)
     }
 
     public func status() -> CallAudioStatus {
@@ -237,6 +250,31 @@ public actor CallAudioRecorder {
         let url = folder.appendingPathComponent("manifest.json")
         try JSONSerialization.data(withJSONObject: record, options: [.sortedKeys]).write(to: url, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    }
+
+    public nonisolated static func whatsAppActivity() -> WhatsAppAudioActivity {
+        do {
+            let processes = try whatsAppProcesses()
+            var input = false
+            var output = false
+            for process in processes {
+                func active(_ selector: AudioObjectPropertySelector) throws -> Bool {
+                    var key = audioAddress(selector)
+                    var value: UInt32 = 0
+                    var size = UInt32(MemoryLayout.size(ofValue: value))
+                    try audioCheck(AudioObjectGetPropertyData(process, &key, 0, nil, &size, &value))
+                    return value != 0
+                }
+                let recording = try active(kAudioProcessPropertyIsRunningInput)
+                let playing = try active(kAudioProcessPropertyIsRunningOutput)
+                if recording && playing { return .duplex }
+                input = input || recording
+                output = output || playing
+            }
+            if input { return .input }
+            if output { return .output }
+            return .inactive
+        } catch { return .unknown }
     }
 
     private static func whatsAppProcesses() throws -> [AudioObjectID] {

@@ -59,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let states: [(String, @MainActor () -> Void)] = [
             ("inbox", { self.model.snapshot = .preview; self.model.route = .inbox }),
+            ("call-automatic", { self.model.calls.setAutomaticEnabled(true) }),
             ("call-recording", { self.model.calls.setPreviewPhase(.recording) }),
             ("call-transcribing", { self.model.calls.setPreviewPhase(.transcribing) }),
             ("call-failed", { self.model.calls.setPreviewPhase(.idle); self.model.calls.error = "Transcription failed. Your recording is saved."; self.model.calls.pending = [.init(id: "preview", state: "failed", error: "Please retry.")] }),

@@ -165,7 +165,7 @@ def build(sign=True, package_sources=True, version="1.3.0", build_number="4", ou
                  "SUFeedURL": config["feed_url"], "SUPublicEDKey": config["public_key"],
                  "SUEnableAutomaticChecks": True, "SUAutomaticallyUpdate": False, "SUAllowsAutomaticUpdates": False,
                  "LSUIElement": True, "LSMinimumSystemVersion": "15.0", "NSHighResolutionCapable": True, "CFBundleIconFile": "AppIcon",
-                 "NSAudioCaptureUsageDescription": "Record WhatsApp call audio for local transcription when you start recording.",
+                 "NSAudioCaptureUsageDescription": "Record WhatsApp audio for local transcription when you start recording or enable automatic recording.",
                  "NSMicrophoneUsageDescription": "Record your voice during calls you choose to transcribe locally.",
                  "NSHumanReadableCopyright": "Copyright © 2026 John Delaire"}
         (contents / "Info.plist").write_bytes(plistlib.dumps(plist))

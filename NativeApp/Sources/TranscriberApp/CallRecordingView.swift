@@ -17,6 +17,13 @@ struct CallRecordingView: View {
                         .font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
                 }
             }
+            Toggle("Automatically record", isOn: Binding(get: { calls.automaticEnabled }, set: calls.setAutomaticEnabled))
+                .toggleStyle(.switch).font(.caption)
+            if calls.automaticEnabled {
+                Text(calls.automaticStatus).font(.caption).foregroundStyle(.secondary)
+                Text("Uses WhatsApp microphone and playback activity. Other WhatsApp audio activity may start a recording.")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
             switch calls.phase {
             case .idle:
                 Text("Record a WhatsApp call on this Mac. Headphones reduce echo.")
@@ -34,6 +41,7 @@ struct CallRecordingView: View {
                 HStack { ProgressView().controlSize(.small); Text("Saving recording…").font(.caption) }
             case .transcribing:
                 HStack { ProgressView().controlSize(.small); Text("Transcribing call on this Mac…").font(.caption) }
+                Button("Start another recording", systemImage: "record.circle", action: calls.start).disabled(!calls.canStart)
             }
             if let error = calls.error {
                 Text(error).font(.caption).foregroundStyle(.orange).textSelection(.enabled)
