@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 from release_materials import sanitize_tree, zip_tree, reject_private_paths, load_manifest, macho_libraries
-from sparkle import ARTIFACT, settings, validate_version, embed_framework, sign_framework
+from sparkle import settings, validate_version, embed_framework, sign_framework
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,14 +80,14 @@ def sources(log, destination=DIST):
     staging.mkdir()
     shutil.copytree(PORTABLE / "sources", staging / "sources", symlinks=True, ignore=shutil.ignore_patterns(".git", "__pycache__", ".DS_Store", "._*"))
     shutil.copytree(PORTABLE / "licenses", staging / "Licenses")
-    shutil.copy2(ARTIFACT / "LICENSE", staging / "Licenses/Sparkle-LICENSE")
+    shutil.copy2(BUILD / "swift/artifacts/sparkle/Sparkle/LICENSE", staging / "Licenses/Sparkle-LICENSE")
     shutil.copy2(PORTABLE / "manifest.json", staging / "PortableBuildManifest.json")
     shutil.copy2(PORTABLE / "env.sh", staging / "env.sh")
     for path in PORTABLE.glob("build-*.sh"):
         shutil.copy2(path, staging / path.name)
     app_source = staging / "TranscriberAppSource"
     app_source.mkdir()
-    for name in ("app_engine.py", "app_state.py", "app_pairing.py", "app_summaries.py", "app_telegram.py", "transcriber.py", "manage.py", "README.md", "THIRD_PARTY.md", ".gitignore"):
+    for name in ("app_engine.py", "app_recordings.py", "app_state.py", "app_pairing.py", "app_summaries.py", "app_telegram.py", "transcriber.py", "manage.py", "README.md", "THIRD_PARTY.md", ".gitignore"):
         shutil.copy2(ROOT / name, app_source / name)
     shutil.copytree(ROOT / "NativeApp", app_source / "NativeApp", ignore=shutil.ignore_patterns(".build", ".swiftpm"))
     shutil.copytree(ROOT / "scripts", app_source / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
@@ -128,9 +128,9 @@ def build(sign=True, package_sources=True, version="1.3.0", build_number="4", ou
         run([manifest["python"]["venv_python"], "-m", "PyInstaller", "--noconfirm", "--distpath", BUILD / "frozen",
              "--workpath", BUILD / "pyinstaller", spec], log)
         print("Building native menu bar app", flush=True)
-        run(["/usr/bin/xcrun", "swift", "build", "--package-path", ROOT / "NativeApp", "--build-system", "native", "-c", "release",
+        run(["/usr/bin/xcrun", "swift", "build", "--package-path", ROOT / "NativeApp", "--build-system", "native", "--scratch-path", BUILD / "swift", "-c", "release",
              "--triple", "arm64-apple-macosx15.0", "-j", "4", "-Xswiftc", "-file-prefix-map", "-Xswiftc", f"{ROOT}=/build/transcriber", "-Xswiftc", "-debug-prefix-map", "-Xswiftc", f"{ROOT}=/build/transcriber"], log)
-        binary = subprocess.check_output(["/usr/bin/xcrun", "swift", "build", "--package-path", str(ROOT / "NativeApp"), "--build-system", "native",
+        binary = subprocess.check_output(["/usr/bin/xcrun", "swift", "build", "--package-path", str(ROOT / "NativeApp"), "--build-system", "native", "--scratch-path", str(BUILD / "swift"),
                                           "-c", "release", "--triple", "arm64-apple-macosx15.0", "--show-bin-path"], text=True).strip().splitlines()[-1]
         if app.exists():
             shutil.rmtree(app)
@@ -152,7 +152,7 @@ def build(sign=True, package_sources=True, version="1.3.0", build_number="4", ou
                     raise RuntimeError(f"Portable helper checksum changed: {name}")
             shutil.copy2(source, contents / "Helpers/Tools" / name)
         shutil.copytree(PORTABLE / "licenses", contents / "Resources/Licenses")
-        embed_framework(contents)
+        embed_framework(contents, BUILD / "swift/artifacts/sparkle/Sparkle")
         iconset = BUILD / "AppIcon.iconset"
         run(["/usr/bin/xcrun", "swift", ROOT / "scripts/make_icon.swift", iconset], log)
         run(["/usr/bin/iconutil", "-c", "icns", iconset, "-o", contents / "Resources/AppIcon.icns"], log)
@@ -165,6 +165,8 @@ def build(sign=True, package_sources=True, version="1.3.0", build_number="4", ou
                  "SUFeedURL": config["feed_url"], "SUPublicEDKey": config["public_key"],
                  "SUEnableAutomaticChecks": True, "SUAutomaticallyUpdate": False, "SUAllowsAutomaticUpdates": False,
                  "LSUIElement": True, "LSMinimumSystemVersion": "15.0", "NSHighResolutionCapable": True, "CFBundleIconFile": "AppIcon",
+                 "NSAudioCaptureUsageDescription": "Record WhatsApp call audio for local transcription when you start recording.",
+                 "NSMicrophoneUsageDescription": "Record your voice during calls you choose to transcribe locally.",
                  "NSHumanReadableCopyright": "Copyright © 2026 John Delaire"}
         (contents / "Info.plist").write_bytes(plistlib.dumps(plist))
         print("Auditing portable dependencies", flush=True)
@@ -178,7 +180,9 @@ def build(sign=True, package_sources=True, version="1.3.0", build_number="4", ou
                     run(["/usr/bin/codesign", "--force", "--sign", signing_identity, *options, app / record["path"]], log, timeout=120)
             sign_framework(contents, signing_identity, options, log)
             run(["/usr/bin/codesign", "--force", "--sign", signing_identity, *options, contents / "Helpers/Engine.app"], log, timeout=120)
-            run(["/usr/bin/codesign", "--force", "--sign", signing_identity, *options, app], log, timeout=120)
+            entitlements = BUILD / "capture.entitlements"
+            entitlements.write_bytes(plistlib.dumps({"com.apple.security.device.audio-input": True}))
+            run(["/usr/bin/codesign", "--force", "--sign", signing_identity, *options, "--entitlements", entitlements, app], log, timeout=120)
             run(["/usr/bin/codesign", "--verify", "--deep", "--strict", app], log)
         if package_sources:
             print("Packaging source and license materials", flush=True)

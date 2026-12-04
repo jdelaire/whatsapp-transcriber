@@ -87,3 +87,13 @@ The output directory must be empty. Each release must increase the numeric build
 `build-support/sparkle.json` pins the public update key and Keychain account `com.jdelaire.transcriber.sparkle`. The private Ed25519 key remains in the build machine's login Keychain. Back it up securely before moving build machines. Release preparation fails if that account's key does not match the public key. Do not generate a replacement key for an existing release line. Source materials include Sparkle's license and application integration; Swift Package Manager downloads the pinned, checksum-verified upstream binary.
 
 Bundled tools retain their upstream licenses. See [third-party materials](THIRD_PARTY.md). Keep the corresponding-source archive with the app when redistributing the bundled tools.
+
+### Manual call recording
+
+Open WhatsApp on this Mac and connect a call, then choose **Start recording** in Transcriber. Allow microphone and system audio recording access when macOS asks. **Stop & transcribe** saves a local transcript in the inbox. Call transcripts are never forwarded to Telegram.
+
+Recording captures WhatsApp output and the Mac’s selected microphone. The microphone is recorded even when muted inside WhatsApp. Use headphones to reduce speaker echo. Recording stops after 59 minutes, on sleep, or when an audio source stops delivering data. Quit saves an active recording for transcription on the next launch.
+
+Audio is deleted after the transcript is saved. Failed transcription keeps the recording for Retry; incomplete capture can be inspected or deleted under **Show saved recordings**. Permission changes are under System Settings → Privacy & Security → Microphone and Screen & System Audio Recording.
+
+Synthetic capture, audio conversion, mixing, and job recovery are tested. Capturing both sides of an actual WhatsApp call and Bluetooth route changes still require live validation.

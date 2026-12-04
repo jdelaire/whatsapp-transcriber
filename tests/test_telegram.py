@@ -45,6 +45,23 @@ class TelegramDeliveryTests(unittest.TestCase):
         self.addCleanup(queue.close)
         return queue
 
+    def test_calls_never_send_full_summary_or_prepared_delivery(self):
+        self.settings(now=lambda: 2)
+        settings = json.loads((self.data / "telegram-config.json").read_text())
+        path = self.transcript("call", "Private call", 3, {"source": "call"})
+        queue = self.delivery()
+        self.assertFalse(queue.send_next())
+        self.summary("call", path, ["Private summary"])
+        _, digest, _ = read_transcript_body(path, self.data)
+        with queue.db:
+            queue.db.execute("INSERT INTO telegram_delivery(generation,job_key,kind,source_hash,reply_to) VALUES (?,?,'full',?,1)",
+                             (settings["generation"], "call", digest))
+        self.assertIsNone(queue.prepare_next(settings["generation"], 2, 4))
+        with queue.db:
+            queue.db.execute("UPDATE telegram_delivery SET parts=?,retry_at=10", (json.dumps(["Private pending call"]),))
+        self.assertFalse(self.delivery().send_next())
+        self.assertEqual(self.sent, [])
+
     def test_sends_full_before_late_summary_without_forwarding_history(self):
         old = self.transcript("old", "Historical text", 1)
         self.summary("old", old, ["Historical summary"])

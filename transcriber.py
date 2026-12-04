@@ -409,10 +409,19 @@ class Processor:
             ], 120)
             if wav.stat().st_size > 120000000:
                 raise ValueError("Decoded audio exceeds 120 MB")
-            self.command([
-                self.config["whisper"], "-m", self.config["model"], "-f", str(wav),
-                "-l", "auto", "-t", "4", "-otxt", "-of", str(base), "-np"
-            ], 1800)
+            with (Path(self.config["data"]) / "whisper.lock").open("a") as lock:
+                while True:
+                    if STOP.is_set():
+                        raise InterruptedError("Operation cancelled.")
+                    try:
+                        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError:
+                        STOP.wait(0.1)
+                self.command([
+                    self.config["whisper"], "-m", self.config["model"], "-f", str(wav),
+                    "-l", "auto", "-t", "4", "-otxt", "-of", str(base), "-np"
+                ], 1800)
             text = base.with_suffix(".txt").read_text(encoding="utf-8").strip()
             if not text:
                 raise ValueError("Whisper produced no text")

@@ -46,13 +46,13 @@ def validate_appcast(feed, archive, version, build_number, download_url):
     return signature
 
 
-def embed_framework(contents):
-    xcframework = ARTIFACT / "Sparkle.xcframework"
+def embed_framework(contents, artifact=ARTIFACT):
+    xcframework = artifact / "Sparkle.xcframework"
     libraries = plistlib.loads((xcframework / "Info.plist").read_bytes())["AvailableLibraries"]
     library = next(item for item in libraries if item["SupportedPlatform"] == "macos" and "arm64" in item["SupportedArchitectures"])
     destination = contents / "Frameworks/Sparkle.framework"
     shutil.copytree(xcframework / library["LibraryIdentifier"] / library["LibraryPath"], destination, symlinks=True)
-    shutil.copy2(ARTIFACT / "LICENSE", contents / "Resources/Licenses/Sparkle-LICENSE")
+    shutil.copy2(artifact / "LICENSE", contents / "Resources/Licenses/Sparkle-LICENSE")
 
 
 def sign_framework(contents, identity, options, log):

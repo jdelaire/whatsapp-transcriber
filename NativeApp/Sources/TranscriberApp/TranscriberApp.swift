@@ -9,8 +9,9 @@ struct TranscriberApp: App {
         MenuBarExtra {
             PanelView(model: delegate.model)
         } label: {
-            Image(systemName: delegate.model.updates.updateAvailable ? "arrow.down.circle.fill" : delegate.model.snapshot.paused ? "pause.circle" : "waveform")
-                .accessibilityLabel(delegate.model.updates.updateAvailable ? "Transcriber update available" : "Transcriber")
+            Image(systemName: delegate.model.calls.isRecording ? "record.circle.fill" : delegate.model.updates.updateAvailable ? "arrow.down.circle.fill" : delegate.model.snapshot.paused ? "pause.circle" : "waveform")
+                .foregroundStyle(delegate.model.calls.isRecording ? Color.red : Color.primary)
+                .accessibilityLabel(delegate.model.calls.isRecording ? "Recording WhatsApp call" : delegate.model.updates.updateAvailable ? "Transcriber update available" : "Transcriber")
         }
         .menuBarExtraStyle(.window)
     }
@@ -58,6 +59,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let states: [(String, @MainActor () -> Void)] = [
             ("inbox", { self.model.snapshot = .preview; self.model.route = .inbox }),
+            ("call-recording", { self.model.calls.setPreviewPhase(.recording) }),
+            ("call-transcribing", { self.model.calls.setPreviewPhase(.transcribing) }),
+            ("call-failed", { self.model.calls.setPreviewPhase(.idle); self.model.calls.error = "Transcription failed. Your recording is saved."; self.model.calls.pending = [.init(id: "preview", state: "failed", error: "Please retry.")] }),
+            ("call-reset", { self.model.calls.error = nil; self.model.calls.pending = [] }),
             ("paused", { self.model.togglePause() }),
             ("transcript", { self.model.openTranscript(id: self.model.snapshot.recent[0].id) }),
             ("original", { self.model.transcriptVisit.select(.original) }),

@@ -39,7 +39,7 @@ public final class EngineProcess: @unchecked Sendable {
     private var groups: Set<Int32> = []
 
     public init(location: EngineLocation, command: String, extra: [String] = []) {
-        supervised = ["run", "pair", "migrate", "telegram-run"].contains(command)
+        supervised = ["run", "pair", "migrate", "telegram-run", "call-process"].contains(command)
         process.executableURL = location.executable
         process.arguments = location.arguments(command, extra: extra)
         process.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": NSHomeDirectory(), "PYTHONUNBUFFERED": "1"]

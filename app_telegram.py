@@ -200,7 +200,7 @@ class DeliveryQueue:
             JOIN telegram_delivery original ON original.generation=? AND original.job_key=j.key AND original.kind='full'
                 AND original.parts IS NULL AND original.source_hash=s.source_hash
             LEFT JOIN telegram_delivery done ON done.generation=original.generation AND done.job_key=j.key AND done.kind='summary'
-            WHERE j.state='complete' AND j.completed_at>=? AND done.job_key IS NULL
+            WHERE j.state='complete' AND COALESCE(json_extract(j.message, '$.source'), '') != 'call' AND j.completed_at>=? AND done.job_key IS NULL
             ORDER BY j.completed_at, j.key LIMIT 1
         """, (generation, active_since)).fetchone()
         if summary:
@@ -210,7 +210,7 @@ class DeliveryQueue:
         full = self.db.execute("""
             SELECT j.key, j.message, j.output FROM jobs j
             LEFT JOIN telegram_delivery done ON done.generation=? AND done.job_key=j.key AND done.kind='full'
-            WHERE j.state='complete' AND j.completed_at>=? AND (done.job_key IS NULL OR (done.retry_at>0 AND done.retry_at<=?))
+            WHERE j.state='complete' AND COALESCE(json_extract(j.message, '$.source'), '') != 'call' AND j.completed_at>=? AND (done.job_key IS NULL OR (done.retry_at>0 AND done.retry_at<=?))
             ORDER BY j.completed_at, j.key LIMIT 1
         """, (generation, active_since, now)).fetchone()
         if full is None:
@@ -246,13 +246,13 @@ class DeliveryQueue:
             pending = self.db.execute("""
                 SELECT d.job_key, d.kind, d.parts, d.next_part, d.reply_to
                 FROM telegram_delivery d JOIN jobs j ON j.key=d.job_key AND j.state='complete'
-                WHERE d.generation=? AND d.parts IS NOT NULL LIMIT 1
+                WHERE COALESCE(json_extract(j.message, '$.source'), '') != 'call' AND d.generation=? AND d.parts IS NOT NULL LIMIT 1
             """, (generation,)).fetchone() or self.prepare_next(generation, settings["active_since"], current_time)
             if pending is None:
                 self.idle_version = version
                 retry_at = self.db.execute("""
                     SELECT min(d.retry_at) FROM telegram_delivery d JOIN jobs j ON j.key=d.job_key AND j.state='complete'
-                    WHERE d.generation=? AND d.retry_at>0
+                    WHERE COALESCE(json_extract(j.message, '$.source'), '') != 'call' AND d.generation=? AND d.retry_at>0
                 """, (generation,)).fetchone()[0]
                 self.idle_until = retry_at if retry_at is not None else float("inf")
                 return False

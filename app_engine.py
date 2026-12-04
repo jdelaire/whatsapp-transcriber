@@ -9,6 +9,7 @@ from pathlib import Path
 
 from app_state import Paths, Migration, initialize, snapshot, set_paused, verify_model, promote_model, watch_parent, supervise_parent, read_json
 from app_pairing import Pairing
+from app_recordings import list_recordings, process_recording
 import transcriber
 from app_summaries import SummaryStore
 from app_telegram import TelegramError, run_delivery, update_settings
@@ -98,7 +99,7 @@ def main():
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: transcriber.STOP.set())
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["initialize", "status", "run", "pair", "pause", "resume", "migrate", "commit-migration", "restore", "restore-stopped", "verify-model", "transcribe", "transcript", "summary-status", "summary-settings", "summary-owner", "summary-reconcile", "summary-claim", "summary-check", "summary-finish", "summary-retry", "telegram-settings", "telegram-run"])
+    parser.add_argument("command", choices=["call-list", "call-process", "initialize", "status", "run", "pair", "pause", "resume", "migrate", "commit-migration", "restore", "restore-stopped", "verify-model", "transcribe", "transcript", "summary-status", "summary-settings", "summary-owner", "summary-reconcile", "summary-claim", "summary-check", "summary-finish", "summary-retry", "telegram-settings", "telegram-run"])
     parser.add_argument("--tools", required=True)
     parser.add_argument("--data-root")
     parser.add_argument("--input")
@@ -127,6 +128,14 @@ def main():
                 raise ValueError("Invalid summary request.")
             store = SummaryStore(paths.data / "jobs.sqlite", Path(config["output"]))
             result = store.handle(args.command, request)
+        elif args.command == "call-list":
+            result = list_recordings(paths.data)
+        elif args.command == "call-process":
+            config = read_json(paths.config)
+            if not config:
+                raise ValueError("Complete app setup first.")
+            with supervise_parent(sys.stdin.buffer, transcriber.STOP.set):
+                result = process_recording(config, args.input)
         elif args.command == "run":
             run(paths)
             return

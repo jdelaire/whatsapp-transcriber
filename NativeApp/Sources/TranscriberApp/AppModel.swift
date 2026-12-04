@@ -11,6 +11,7 @@ enum PanelRoute: Equatable {
 @MainActor @Observable
 final class AppModel {
     let updates = UpdateController()
+    let calls: CallRecordingController
     var snapshot = EngineSnapshot.empty
     var route: PanelRoute = .inbox
     var isBusy = false
@@ -64,8 +65,11 @@ final class AppModel {
         isolated = root != nil
         location = EngineLocation(bundle: Bundle.main.bundleURL, dataRoot: root)
         client = EngineClient(location: location)
+        calls = CallRecordingController(location: location, preview: preview)
+        calls.completed = { [weak self] in await self?.refresh() }
         if preview {
             snapshot = .preview
+            calls.modelReady = true
             summaryAvailability = .available
             if ProcessInfo.processInfo.arguments.contains("--preview-setup") {
                 snapshot.authenticated = false
@@ -90,6 +94,8 @@ final class AppModel {
         defer { isBusy = false }
         do {
             snapshot = try await client.snapshot(command: "initialize")
+            calls.modelReady = snapshot.modelReady
+            calls.resumeSaved()
             try Task.checkCancellation()
             guard !shuttingDown else { return }
             telegramChatID = snapshot.telegramChatId
@@ -121,6 +127,7 @@ final class AppModel {
         let telegramRevision = telegramSettingsRevision
         do {
             snapshot = try await client.snapshot()
+            calls.modelReady = snapshot.modelReady
             if !telegramSaving && telegramRevision == telegramSettingsRevision {
                 telegramChatID = snapshot.telegramChatId
                 startTelegramDelivery()
@@ -460,6 +467,7 @@ final class AppModel {
 
     func shutdown() async {
         shuttingDown = true
+        await calls.shutdown()
         let summariesStopping = Task { await summaryWorker?.stop() }
         let telegramChanging = telegramChange
         telegramChanging?.cancel()
