@@ -5,22 +5,26 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from build_app import build
+import build_app
 from release_materials import zip_tree
-from sparkle import ARTIFACT, settings, validate_version, validate_appcast
+from sparkle import settings, validate_version, validate_appcast
 
 
-def prepare(version, build_number, keychain_profile, output_dir):
+def prepare(version, build_number, keychain_profile, output_dir, build_root=None):
+    if build_root is not None:
+        build_app.BUILD = Path(build_root).resolve()
+    scratch = build_app.BUILD / "swift"
+    artifact = scratch / "artifacts/sparkle/Sparkle"
     validate_version(version, build_number)
     config = settings()
-    subprocess.run(["/usr/bin/xcrun", "swift", "package", "--package-path", str(ARTIFACT.parents[3]), "resolve"], check=True)
-    public_key = subprocess.check_output([ARTIFACT / "bin/generate_keys", "--account", config["key_account"], "-p"], text=True).strip()
+    subprocess.run(["/usr/bin/xcrun", "swift", "package", "--package-path", str(build_app.ROOT / "NativeApp"), "--scratch-path", str(scratch), "resolve"], check=True)
+    public_key = subprocess.check_output([artifact / "bin/generate_keys", "--account", config["key_account"], "-p"], text=True).strip()
     if public_key != config["public_key"]:
         raise ValueError("Keychain public key does not match the app's pinned update key")
     destination = Path(output_dir).resolve()
     if destination.exists() and any(destination.iterdir()):
         raise ValueError("Release output directory must be empty")
-    build(version=version, build_number=build_number, output_dir=destination, require_developer_id=True)
+    build_app.build(version=version, build_number=build_number, output_dir=destination, require_developer_id=True)
     app = destination / "Transcriber.app"
     archive = destination / f"Transcriber-{version}-arm64.zip"
     subprocess.run(["/usr/bin/xcrun", "notarytool", "submit", archive, "--keychain-profile", keychain_profile, "--wait"], check=True)
@@ -32,11 +36,11 @@ def prepare(version, build_number, keychain_profile, output_dir):
     with tempfile.TemporaryDirectory(prefix="transcriber-appcast-") as folder:
         staged = Path(folder) / archive.name
         shutil.copy2(archive, staged)
-        subprocess.run([ARTIFACT / "bin/generate_appcast", "--account", config["key_account"], "--download-url-prefix", prefix,
+        subprocess.run([artifact / "bin/generate_appcast", "--account", config["key_account"], "--download-url-prefix", prefix,
                         "--maximum-deltas", "0", folder], check=True)
         feed = Path(folder) / "appcast.xml"
         signature = validate_appcast(feed, staged, version, build_number, prefix + archive.name)
-        subprocess.run([ARTIFACT / "bin/sign_update", "--account", config["key_account"], "--verify", staged, signature], check=True)
+        subprocess.run([artifact / "bin/sign_update", "--account", config["key_account"], "--verify", staged, signature], check=True)
         shutil.copy2(feed, destination / "appcast.xml")
     files = [archive, destination / "Transcriber-SourceMaterials.zip", destination / "appcast.xml"]
     hashes = []
@@ -53,5 +57,6 @@ if __name__ == "__main__":
     parser.add_argument("--build-number", required=True)
     parser.add_argument("--keychain-profile", required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--build-root", type=Path)
     args = parser.parse_args()
-    prepare(args.version, args.build_number, args.keychain_profile, args.output_dir)
+    prepare(args.version, args.build_number, args.keychain_profile, args.output_dir, args.build_root)

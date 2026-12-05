@@ -1,5 +1,19 @@
 # Transcriber releases
 
+## 1.4.0, build 5
+
+Record WhatsApp calls on your Mac with Start recording and Stop & transcribe. Call transcripts stay local and are not forwarded to Telegram. Failed transcription retains the recording for retry.
+
+Optional automatic recording uses WhatsApp microphone and playback activity. Enable Automatically record in the call card. It starts off; other WhatsApp audio activity may trigger it. Manual Stop suppresses restarting until WhatsApp is idle again. The next call can record while the previous transcript is processing.
+
+Microphone and system audio recording permissions are required. Use headphones to reduce echo. The microphone remains recorded even when muted inside WhatsApp. Recording stops at 59 minutes, on sleep, or when an audio source becomes unavailable.
+
+Requires an Apple Silicon Mac with macOS 15 or later. Automatic summaries require macOS 26 or later with Apple Intelligence ready.
+
+Synthetic capture, audio conversion, transcription, recovery, and automatic-detection tests passed. Real incoming/outgoing calls, Bluetooth routing, and the installed Sparkle upgrade have not been validated for this release.
+
+Update through Settings → Check for Updates, or download the application ZIP below.
+
 ## 1.3.0, build 4
 
 Transcriber can now forward new WhatsApp voice notes to a Telegram chat through your bot. You'll get the full transcript first, then the on-device summary as a reply when it's ready. Both messages include the WhatsApp sender's name when available, or their number or WhatsApp ID.
