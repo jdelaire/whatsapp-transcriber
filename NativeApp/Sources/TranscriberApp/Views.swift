@@ -336,7 +336,11 @@ struct TranscriptView: View {
                                     .disabled(!model.snapshot.summarySettings.enabled || model.summaryAvailability != .available)
                             }
                         }
-                        if let text = model.transcriptVisit.displayedText {
+                        if !model.transcriptVisit.showingSummary, let text = detail.text,
+                           detail.kind == "call" || detail.kind == "video_call",
+                           let lines = parseCallLines(text, contact: detail.contactName) {
+                            CallConversationView(lines: lines)
+                        } else if let text = model.transcriptVisit.displayedText {
                             Text(text).font(.system(size: 13)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
