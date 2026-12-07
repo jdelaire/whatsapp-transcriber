@@ -1,5 +1,21 @@
 # Transcriber releases
 
+## 1.5.0, build 8
+
+The menu is rebuilt around copying transcripts into an AI agent. It opens on your latest message with **Copy for agent** (⌘C). Below it, everyone who sent you voice notes or called you is listed newest first, with a search field. Open a person to see their whole history, tick several messages and copy them together. Older messages are no longer limited to the last three.
+
+Copied text starts each message with a header such as `## Julien · Call · Dec 7, 17:12 (5:41)`, so an agent knows who spoke, when, and whether it was a call or a voice note. Copy always uses the original transcript, never the summary. When someone sent other notes in the 30 minutes before their latest message, **+ N notes before** opens them preselected.
+
+Call transcripts now label who spoke. Each side is transcribed separately and merged by time as `Me` and the contact's name, taken from WhatsApp's call log. Echo of the other person picked up by your microphone is removed when it closely matches their words, and common Whisper filler over silence is dropped. Calls open as a conversation. Transcription takes about twice as long because each side is processed on its own.
+
+Call recording now sits on one line at the bottom of the menu. While a call records, the timer and Stop & transcribe stay visible on every screen. A recording that ends at hangup no longer shows a warning. Pause, Open transcripts folder and Quit moved to the gear menu.
+
+Requires an Apple Silicon Mac with macOS 15 or later. Automatic summaries require macOS 26 or later with Apple Intelligence ready.
+
+Speaker labels were checked end to end with real Whisper on two recorded voice notes standing in for call sides. Real incoming and outgoing calls, outgoing-call name matching, and speakerphone echo have not been validated for this release.
+
+Update through Settings → Check for Updates, or download the application ZIP below.
+
 ## 1.4.0, build 5
 
 Record WhatsApp calls on your Mac with Start recording and Stop & transcribe. Call transcripts stay local and are not forwarded to Telegram. Failed transcription retains the recording for retry.
