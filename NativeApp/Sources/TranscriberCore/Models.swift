@@ -89,6 +89,8 @@ public struct ContactMessage: Codable, Identifiable, Sendable, Equatable {
 public struct AgentCopy: Decodable, Sendable, Equatable {
     public let text: String
     public let count: Int
+
+    public init(text: String, count: Int) { self.text = text; self.count = count }
 }
 
 public func engineDecoder() -> JSONDecoder {

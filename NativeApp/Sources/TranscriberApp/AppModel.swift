@@ -5,7 +5,7 @@ import UserNotifications
 import TranscriberCore
 
 enum PanelRoute: Equatable {
-    case inbox, setup, settings, telegram, detail(String)
+    case inbox, setup, settings, telegram, detail(String), contact(String), recordings
 }
 
 @MainActor @Observable
@@ -26,6 +26,13 @@ final class AppModel {
     var panelVisible = false
     var summaryAvailability: SummaryAvailability = .unavailable(.unknown)
     var transcriptVisit = TranscriptVisit()
+    var contactMessages: [ContactMessage] = []
+    var contactLoading = false
+    var contactError: String?
+    var contactSelection: Set<String> = []
+    private var contactToken = UUID()
+    private var detailReturn: PanelRoute = .inbox
+    private var noticeToken = UUID()
     var summaryPreferenceSaving = false
     var summarySettingsError: String?
     var telegramChatID: String?
@@ -375,11 +382,72 @@ final class AppModel {
         NSWorkspace.shared.open(URL(fileURLWithPath: snapshot.outputFolder))
     }
 
-    func copy(_ transcript: Transcript) {
-        copyTranscript(id: transcript.id)
+    func person(for key: String?) -> Person? {
+        guard let key else { return nil }
+        return snapshot.people.first { $0.key == key }
+    }
+
+    func openContact(key: String, selected: Set<String> = []) {
+        contactSelection = selected
+        contactMessages = []
+        contactError = nil
+        contactLoading = true
+        route = .contact(key)
+        let token = UUID()
+        contactToken = token
+        Task {
+            do {
+                let messages = preview ? previewContactMessages(key: key) : try await client.contactHistory(key: key)
+                guard contactToken == token, !shuttingDown else { return }
+                contactMessages = messages
+            } catch {
+                if contactToken == token { contactError = "Messages could not be loaded. Please retry." }
+            }
+            if contactToken == token { contactLoading = false }
+        }
+    }
+
+    func closeDetail() {
+        route = detailReturn
+        detailReturn = .inbox
+    }
+
+    func copyForAgent(ids: [String]) {
+        guard !ids.isEmpty else { return }
+        let token = UUID()
+        copyToken = token
+        Task {
+            do {
+                let copy = preview ? AgentCopy(text: ids.joined(separator: "\n\n"), count: ids.count) : try await client.agentText(ids: ids)
+                guard !shuttingDown, copyToken == token else { return }
+                guard copy.count > 0 else { showNotice("Transcript could not be copied."); return }
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(copy.text, forType: .string)
+                showNotice(copy.count == 1 ? "Copied 1 message" : "Copied \(copy.count) messages")
+            } catch {
+                if !shuttingDown && copyToken == token { showNotice("Transcript could not be copied.") }
+            }
+        }
+    }
+
+    private func showNotice(_ text: String) {
+        notice = text
+        let token = UUID()
+        noticeToken = token
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            if noticeToken == token { notice = nil }
+        }
+    }
+
+    private func previewContactMessages(key: String) -> [ContactMessage] {
+        snapshot.recent.filter { $0.contactKey == key }.map {
+            ContactMessage(id: $0.id, kind: $0.kind ?? "voice_note", timestamp: $0.timestamp, duration: $0.duration, snippet: $0.text, path: $0.path)
+        }
     }
 
     func openTranscript(id: String) {
+        if case .contact = route { detailReturn = route } else if case .detail = route {} else { detailReturn = .inbox }
         let token = transcriptVisit.open(id: id)
         route = .detail(id)
         Task { await loadTranscript(id: id, token: token) }
@@ -389,7 +457,8 @@ final class AppModel {
     private func previewTranscript(id: String) -> TranscriptDetail? {
         guard let transcript = snapshot.recent.first(where: { $0.id == id }) else { return nil }
         return .init(id: id, title: transcript.title, timestamp: transcript.timestamp, path: transcript.path, text: transcript.text,
-                     sourceHash: transcript.summary.sourceHash, sourceFingerprint: transcript.summary.sourceFingerprint, summary: transcript.summary)
+                     sourceHash: transcript.summary.sourceHash, sourceFingerprint: transcript.summary.sourceFingerprint, summary: transcript.summary,
+                     kind: transcript.kind, contactName: person(for: transcript.contactKey)?.name)
     }
 
     private func loadTranscript(id: String, token: UUID) async {
@@ -400,7 +469,9 @@ final class AppModel {
                 detail = sample
             } else { detail = try await client.transcript(id: id) }
             guard !shuttingDown else { return }
-            transcriptVisit.receive(detail, requestedID: id, token: token)
+            if transcriptVisit.receive(detail, requestedID: id, token: token), detail.kind == "call" || detail.kind == "video_call" {
+                transcriptVisit.select(.original)
+            }
         } catch {
             transcriptVisit.fail("Original text is unavailable. Please retry.", requestedID: id, token: token)
         }
@@ -411,27 +482,6 @@ final class AppModel {
         let token = transcriptVisit.token
         if let summary = try? await client.summaryStatus(id: id) {
             if transcriptVisit.update(summary, requestedID: id, token: token) { await loadTranscript(id: id, token: token) }
-        }
-    }
-
-    func copyTranscript(id: String) {
-        let token = UUID()
-        copyToken = token
-        Task {
-            do {
-                let detail: TranscriptDetail
-                if preview {
-                    guard let sample = previewTranscript(id: id) else { return }
-                    detail = sample
-                } else { detail = try await client.transcript(id: id) }
-                guard !shuttingDown, copyToken == token else { return }
-                guard let text = detail.text else { notice = "Original text could not be copied."; return }
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(text, forType: .string)
-                notice = "Transcript copied."
-            } catch {
-                if !shuttingDown && copyToken == token { notice = "Original text could not be copied." }
-            }
         }
     }
 

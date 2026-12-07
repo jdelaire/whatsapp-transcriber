@@ -17,6 +17,8 @@ struct PanelView: View {
             case .settings: PreferencesView(model: model)
             case .telegram: TelegramView(model: model)
             case .detail(let id): TranscriptView(model: model, id: id)
+            case .contact: Text("Loading…").padding(24)
+            case .recordings: RecordingsView(model: model)
             }
             if let error = model.error {
                 Divider()
@@ -41,6 +43,7 @@ struct PanelHeader: View {
     var back: (() -> Void)?
     var backLabel = "Back to inbox"
     var settings: (() -> Void)?
+    var menu: AppModel?
 
     var body: some View {
         HStack(spacing: 11) {
@@ -57,11 +60,46 @@ struct PanelHeader: View {
                 Text(subtitle).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 4)
-            if let settings {
+            if let menu {
+                GearMenu(model: menu)
+            } else if let settings {
                 Button(action: settings) { Image(systemName: "gearshape").frame(width: 28, height: 28) }
                     .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Settings")
             }
         }.padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 16)
+    }
+}
+
+struct GearMenu: View {
+    let model: AppModel
+
+    var body: some View {
+        Menu {
+            Button("Settings…") { model.route = .settings }
+            if model.canCapture {
+                Button(model.snapshot.paused || model.phase == .stopped ? "Resume transcription" : "Pause transcription") {
+                    if model.phase == .stopped && !model.snapshot.paused { model.resume() } else { model.togglePause() }
+                }.disabled(model.isBusy)
+            }
+            Button("Open transcripts folder") { model.openFolder() }
+            Divider()
+            Button("Quit Transcriber") { NSApplication.shared.terminate(nil) }.disabled(model.isBusy)
+        } label: {
+            Image(systemName: "gearshape").frame(width: 28, height: 28)
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .foregroundStyle(.secondary).accessibilityLabel("Settings and actions")
+    }
+}
+
+struct RecordingsView: View {
+    let model: AppModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            PanelHeader(title: "Saved recordings", subtitle: "Calls not yet transcribed", back: { model.route = .inbox })
+            CallRecordingView(calls: model.calls, open: model.openTranscript).padding(.horizontal, 16).padding(.bottom, 16)
+        }
     }
 }
 
@@ -101,7 +139,7 @@ struct InboxView: View {
                     Text("\(model.snapshot.counts["complete", default: model.snapshot.recent.count]) saved")
                 }.font(.caption2).foregroundStyle(.secondary).padding(.horizontal, 18).padding(.bottom, 5)
                 ForEach(Array(model.snapshot.recent.prefix(3))) { transcript in
-                    TranscriptRow(transcript: transcript, open: { model.openTranscript(id: transcript.id) }, copy: { model.copy(transcript) })
+                    TranscriptRow(transcript: transcript, open: { model.openTranscript(id: transcript.id) }, copy: { model.copyForAgent(ids: [transcript.id]) })
                     if transcript.id != model.snapshot.recent.prefix(3).last?.id { Divider() }
                 }
             }
@@ -348,7 +386,7 @@ struct TranscriptView: View {
     let id: String
     var body: some View {
         VStack(spacing: 0) {
-            PanelHeader(title: model.transcriptVisit.detail?.title ?? "Transcript", subtitle: model.transcriptVisit.detail?.date.formatted(date: .abbreviated, time: .shortened) ?? "", back: { model.route = .inbox })
+            PanelHeader(title: model.transcriptVisit.detail?.title ?? "Transcript", subtitle: model.transcriptVisit.detail?.date.formatted(date: .abbreviated, time: .shortened) ?? "", back: model.closeDetail)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if model.transcriptVisit.loading { ProgressView().controlSize(.small) }
@@ -380,9 +418,10 @@ struct TranscriptView: View {
             }.frame(minHeight: 180, maxHeight: 380)
             Divider()
             HStack {
-                Button("Copy transcript") { model.copyTranscript(id: id) }.frame(maxWidth: .infinity)
+                Button("Copy for agent") { model.copyForAgent(ids: [id]) }.frame(maxWidth: .infinity)
+                    .buttonStyle(.borderedProminent)
                     .disabled(model.transcriptVisit.detail?.text == nil)
-                Button("Done") { model.route = .inbox }
+                Button("Done", action: model.closeDetail)
             }.buttonStyle(.bordered).padding(16)
         }
     }
