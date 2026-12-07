@@ -8,8 +8,9 @@ struct CallRecordingItem: Decodable, Identifiable, Sendable {
     let state: String
     let error: String?
     var captureError: String? = nil
+    var startedAt: String? = nil
 
-    enum CodingKeys: String, CodingKey { case id, state, error; case captureError = "capture_error" }
+    enum CodingKeys: String, CodingKey { case id, state, error; case captureError = "capture_error"; case startedAt = "started_at" }
 }
 
 private struct CallRecordingList: Decodable { let recordings: [CallRecordingItem] }
@@ -23,6 +24,8 @@ final class CallRecordingController {
     var startedAt: Date?
     var elapsedSeconds = 0
     var error: String?
+    private(set) var lastTranscriptID: String?
+    private var currentRecordingID: String?
     var pending: [CallRecordingItem] = []
     var modelReady = false
     var canStart: Bool { modelReady && (phase == .idle || phase == .transcribing) && !shuttingDown }
@@ -61,20 +64,28 @@ final class CallRecordingController {
             Task { @MainActor in self?.stop(reason: "Recording stopped because this Mac is going to sleep.") }
         }
         audioObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in
-                guard self?.phase == .recording else { return }
-                self?.stop(reason: "Recording stopped because the audio device changed.")
-            }
+            Task { @MainActor in await self?.audioConfigurationChanged() }
         }
     }
 
     func start() { beginRecording(automatically: false) }
+
+    private func audioConfigurationChanged() async {
+        guard phase == .recording, let startedAt else { return }
+        try? await Task.sleep(for: .seconds(1.5))
+        guard phase == .recording, self.startedAt == startedAt else { return }
+        let activity = await Task.detached { CallAudioRecorder.whatsAppActivity() }.value
+        guard phase == .recording, self.startedAt == startedAt else { return }
+        stop(reason: activity == .inactive ? nil : "Recording stopped because the audio device changed.")
+    }
 
     private func beginRecording(automatically: Bool) {
         guard canStart else { return }
         automaticRecording = automatically
         let generation = automaticGeneration
         error = nil
+        lastTranscriptID = nil
+        currentRecordingID = nil
         if preview { setPreviewPhase(.recording); return }
         phase = .starting
         task = Task {
@@ -145,7 +156,7 @@ final class CallRecordingController {
                 let id = try await recorder.stop(reason: reason)
                 phase = processingID == nil ? .idle : .transcribing
                 if let reason { error = reason }
-                if let id, !shuttingDown { enqueue(id: id) }
+                if let id, !shuttingDown { currentRecordingID = id; enqueue(id: id) }
             } catch {
                 self.error = error.localizedDescription
                 phase = processingID == nil ? .idle : .transcribing
@@ -214,7 +225,10 @@ final class CallRecordingController {
                 }
             }.value
             if result != 0 { throw EngineError.message(message.value ?? "Call transcription stopped. Your recording is saved; retry when ready.") }
-            if !shuttingDown { await completed?() }
+            if !shuttingDown {
+                if id == currentRecordingID { lastTranscriptID = "call:" + id.lowercased() }
+                await completed?()
+            }
         } catch { if !shuttingDown { self.error = error.localizedDescription } }
         self.process = nil
         if phase == .transcribing { phase = .idle }

@@ -8,7 +8,7 @@ struct PanelView: View {
     var body: some View {
         VStack(spacing: 0) {
             if model.route != .inbox && model.calls.isRecording {
-                CallRecordingView(calls: model.calls).padding(16)
+                CallRecordingView(calls: model.calls, open: model.openTranscript).padding(16)
                 Divider()
             }
             switch model.route {
@@ -91,7 +91,7 @@ struct InboxView: View {
         VStack(spacing: 0) {
             PanelHeader(title: "Transcriber", subtitle: "WhatsApp voice notes, in words", settings: { model.route = .settings })
             CaptureStatusView(title: model.statusTitle, phase: model.phase, busy: model.isBusy)
-            CallRecordingView(calls: model.calls).padding(.horizontal, 16).padding(.bottom, 12)
+            CallRecordingView(calls: model.calls, open: model.openTranscript).padding(.horizontal, 16).padding(.bottom, 12)
             if model.snapshot.recent.isEmpty {
                 EmptyInboxView(needsSetup: !model.canCapture, setup: { model.route = .setup })
             } else {

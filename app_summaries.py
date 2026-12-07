@@ -7,6 +7,15 @@ import uuid
 from pathlib import Path
 
 
+def display_title(message):
+    if message.get("source") == "call":
+        name = (message.get("chat_name") or "").strip()
+        name = "WhatsApp" if name in ("", "WhatsApp call") else name
+        return f"{name} - {'Video call' if message.get('call_media') == 'video' else 'Call'}"
+    name = (message.get("chat_name") or message.get("sender_name") or "").strip() or "WhatsApp chat"
+    return f"{name} - Voice note"
+
+
 PROMPT_VERSION = 1
 ERROR_CODES = {"original_missing", "original_unreadable", "unsupported_language", "refused", "invalid_output", "context_limit", "generation_failed"}
 
@@ -343,7 +352,7 @@ class SummaryStore:
                         summary = pending_summary(fingerprint=fingerprint)
                 except ValueError as error:
                     body, digest, fingerprint, summary = None, None, None, pending_summary(str(error))
-                return {"id": key, "title": message.get("chat_name") or "WhatsApp chat", "timestamp": message["timestamp"],
+                return {"id": key, "title": display_title(message), "timestamp": message["timestamp"],
                         "path": row[1] or "", "text": body, "source_hash": digest, "source_fingerprint": compact(fingerprint) if fingerprint else None, "summary": summary}
             if command == "summary-status":
                 key, row = self.job(request["id"])

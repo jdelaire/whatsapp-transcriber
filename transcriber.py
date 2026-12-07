@@ -393,7 +393,7 @@ class Processor:
         self.command = command
         self.mutation_lock = mutation_lock or threading.Lock()
 
-    def transcribe(self, source, destination, header="", publish=None):
+    def run_whisper(self, source, options, read):
         duration = float(self.command([
             self.config["ffprobe"], "-v", "error", "-show_entries", "format=duration",
             "-of", "default=noprint_wrappers=1:nokey=1", str(source)
@@ -420,17 +420,26 @@ class Processor:
                         STOP.wait(0.1)
                 self.command([
                     self.config["whisper"], "-m", self.config["model"], "-f", str(wav),
-                    "-l", "auto", "-t", "4", "-otxt", "-of", str(base), "-np"
+                    "-l", "auto", "-t", "4", *options, "-of", str(base), "-np"
                 ], 1800)
-            text = base.with_suffix(".txt").read_text(encoding="utf-8").strip()
-            if not text:
-                raise ValueError("Whisper produced no text")
-            if publish:
-                if not publish(destination, header + text + "\n"):
-                    return None
-            else:
-                atomic_text(destination, header + text + "\n")
+            return read(base)
+
+    def transcribe(self, source, destination, header="", publish=None):
+        text = self.run_whisper(source, ["-otxt"], lambda base: base.with_suffix(".txt").read_text(encoding="utf-8").strip())
+        if not text:
+            raise ValueError("Whisper produced no text")
+        if publish:
+            if not publish(destination, header + text + "\n"):
+                return None
+        else:
+            atomic_text(destination, header + text + "\n")
         return Path(destination)
+
+    def segments(self, source):
+        data = self.run_whisper(source, ["-oj", "-sns", "-mc", "0", "-nf", "-ml", "120", "-sow"],
+                                lambda base: json.loads(base.with_suffix(".json").read_text(encoding="utf-8")))
+        return [(item["offsets"]["from"] / 1000, item["offsets"]["to"] / 1000, item.get("text", "").strip())
+                for item in data.get("transcription", [])]
 
     def process(self, job, queue=None):
         message = job["message"]

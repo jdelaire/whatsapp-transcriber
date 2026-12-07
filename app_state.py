@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from transcriber import Queue, atomic_text, execute, start_process, stop_process
-from app_summaries import project_summary, read_settings, has_summaries, transcript_body
+from app_summaries import display_title, project_summary, read_settings, has_summaries, transcript_body
 from app_telegram import telegram_chat_id
 
 
@@ -192,7 +192,7 @@ def snapshot(paths, auth_probe=auth_status):
                 try:
                     with path.open() as handle:
                         text = transcript_body(handle.read(65536)).strip()
-                    state["recent"].append({"id": key, "title": message.get("chat_name") or "WhatsApp chat",
+                    state["recent"].append({"id": key, "title": display_title(message),
                                             "timestamp": message["timestamp"], "text": text, "path": str(path),
                                             "summary": project_summary(db, key, output, Path(config["output"]))})
                 except OSError:

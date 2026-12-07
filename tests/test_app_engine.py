@@ -65,7 +65,7 @@ class AppEngineTests(unittest.TestCase):
         state = snapshot(self.paths, auth_probe=lambda _: True)
         self.assertTrue(state["authenticated"])
         self.assertEqual(state["recent"][0]["text"], "Bonjour John.")
-        self.assertEqual(state["recent"][0]["title"], "Alice")
+        self.assertEqual(state["recent"][0]["title"], "Alice - Voice note")
         self.assertEqual(state["counts"], {"complete": 1})
         self.assertEqual((self.paths.data / "jobs.sqlite").stat().st_mtime_ns, before)
         self.assertEqual({path.name: path.stat().st_mtime_ns for path in self.paths.data.iterdir()}, files)

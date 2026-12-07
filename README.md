@@ -95,6 +95,8 @@ Open WhatsApp on this Mac and connect a call, then choose **Start recording** in
 
 Recording captures WhatsApp output and the Mac’s selected microphone. The microphone is recorded even when muted inside WhatsApp. Use headphones to reduce speaker echo. Recording stops after 59 minutes, on sleep, or when an audio source stops delivering data. Quit saves an active recording for transcription on the next launch.
 
+Each side is transcribed separately, so call transcripts label who spoke: `[00:12] Me: …` and the contact's name for the other side. The name and call type come from WhatsApp's call log on the linked device; when no matching call is found, the transcript shows Caller and the list shows WhatsApp - Call. Echo of the other person picked up by the microphone is removed when it closely matches their words. The inbox lists every transcript as Name - Voice note, Call or Video call. After a call is transcribed, the call card offers Open transcript.
+
 Audio is deleted after the transcript is saved. Failed transcription keeps the recording for Retry; incomplete capture can be inspected or deleted under **Show saved recordings**. Permission changes are under System Settings → Privacy & Security → Microphone and Screen & System Audio Recording.
 
 Synthetic capture, audio conversion, mixing, and job recovery are tested. Capturing both sides of an actual WhatsApp call and Bluetooth route changes still require live validation.
