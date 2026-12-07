@@ -18,6 +18,12 @@ The screenshot uses sample data.
 4. Enter your WhatsApp number with its country code and request a linking code. On your phone, open WhatsApp, Settings, Linked devices, Link a device, Link with phone number. Enter the code shown by Transcriber.
 5. Receive a voice note. Open or copy its transcript from the menu, or open the transcript folder.
 
+### Copy for an agent
+
+The menu opens on the latest message, with **Copy for agent** (⌘C). Below it, everyone who sent you voice notes or called you is listed newest first; type in the search field to filter by name. Open a person to see all their messages, tick several and choose **Copy**. Copied text starts each message with a header such as `## Julien · Call · Dec 7, 17:12 (5:41)` so an agent knows who said it, when, and how. It always copies the original transcript, never the summary. When the latest person sent other notes in the 30 minutes before, **+ N notes before** opens them preselected. Calls open as a conversation, with your lines on the right.
+
+Call recording sits on one line at the bottom of the menu: the auto-record switch and **Record**. While a call records, the timer and **Stop & transcribe** stay visible on every screen. Pause, Open transcripts folder and Quit are in the gear menu.
+
 Closing the menu keeps capture running. Pause is saved across launches. Quit stops capture and owned helper processes. Settings includes optional launch at login and notifications. Notification bodies do not contain message text or contact names.
 
 Starting with 1.1.0, Settings includes Sparkle update checks. Automatic checks are enabled by default and can be turned off. Installation always requires confirmation. A download icon in the menu bar indicates an available update. Checks contact GitHub for release metadata and downloads. Users of 1.0.0 need to install a Sparkle-enabled release manually.
