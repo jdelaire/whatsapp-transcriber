@@ -194,7 +194,7 @@ def call_contact(config, started_at):
         return None
     _, chat_name, sender_name, jid, media, _ = candidates[0]
     name = (chat_name or sender_name or "").strip() or "+" + jid.split("@")[0]
-    return {"name": name, "media": "video" if media == "video" else "audio"}
+    return {"name": name, "media": "video" if media == "video" else "audio", "jid": jid}
 
 
 def process_recording(config, identifier, processor=None):
@@ -220,6 +220,8 @@ def process_recording(config, identifier, processor=None):
                 transcriber.timestamp(manifest["started_at"])
                 contact = call_contact(config, manifest["started_at"])
                 message = {"source": "call", "chat_jid": "local-calls@local", "chat_name": contact["name"] if contact else "WhatsApp", "msg_id": identifier.lower(), "timestamp": manifest["started_at"], "duration": manifest.get("duration"), "sender": "Call participants", "call_media": contact["media"] if contact else "audio"}
+                if contact:
+                    message["contact_jid"] = contact["jid"]
                 destination = transcriber.output_path(config["output"], message)
                 manifest.update(state="processing", error=None)
                 transcriber.atomic_text(folder / "manifest.json", json.dumps(manifest))

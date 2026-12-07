@@ -69,7 +69,7 @@ class RecordingTests(unittest.TestCase):
                 ("b", "me@s.whatsapp.net", "Me", "Julien CBD", "audio", "accept", None, start - 2),
                 ("c", "3@s.whatsapp.net", "Bob", None, "audio", "offer", None, start + 5)])
         self.config["store"] = str(store)
-        self.assertEqual(call_contact(self.config, self.manifest["started_at"]), {"name": "Julien CBD", "media": "video"})
+        self.assertEqual(call_contact(self.config, self.manifest["started_at"]), {"name": "Julien CBD", "media": "video", "jid": "2@s.whatsapp.net"})
         with sqlite3.connect(store / "wacli.db") as db:
             db.execute("DELETE FROM call_events WHERE event_type='accept'")
         self.assertIsNone(call_contact(self.config, self.manifest["started_at"]))
@@ -79,6 +79,7 @@ class RecordingTests(unittest.TestCase):
         self.assertIn("] Julien CBD: Call transcript", Path(result["output"]).read_text())
         with sqlite3.connect(self.data / "jobs.sqlite") as db:
             message = json.loads(db.execute("SELECT message FROM jobs").fetchone()[0])
+        self.assertEqual(message["contact_jid"], "2@s.whatsapp.net")
         self.assertEqual(display_title(message), "Julien CBD - Video call")
         self.assertEqual(display_title({"source": "call", "chat_name": "WhatsApp call"}), "WhatsApp - Call")
         self.assertEqual(display_title({"chat_name": "Alice", "media_type": "audio"}), "Alice - Voice note")
