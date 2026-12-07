@@ -9,6 +9,7 @@ from pathlib import Path
 
 from app_state import Paths, Migration, initialize, snapshot, set_paused, verify_model, promote_model, watch_parent, supervise_parent, read_json
 from app_pairing import Pairing
+from app_history import handle as history_request
 from app_recordings import list_recordings, process_recording
 import transcriber
 from app_summaries import SummaryStore
@@ -99,7 +100,7 @@ def main():
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: transcriber.STOP.set())
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["call-list", "call-process", "initialize", "status", "run", "pair", "pause", "resume", "migrate", "commit-migration", "restore", "restore-stopped", "verify-model", "transcribe", "transcript", "summary-status", "summary-settings", "summary-owner", "summary-reconcile", "summary-claim", "summary-check", "summary-finish", "summary-retry", "telegram-settings", "telegram-run"])
+    parser.add_argument("command", choices=["call-list", "call-process", "initialize", "status", "run", "pair", "pause", "resume", "migrate", "commit-migration", "restore", "restore-stopped", "verify-model", "transcribe", "transcript", "summary-status", "summary-settings", "summary-owner", "summary-reconcile", "summary-claim", "summary-check", "summary-finish", "summary-retry", "telegram-settings", "telegram-run", "contact-history", "agent-copy"])
     parser.add_argument("--tools", required=True)
     parser.add_argument("--data-root")
     parser.add_argument("--input")
@@ -128,6 +129,14 @@ def main():
                 raise ValueError("Invalid summary request.")
             store = SummaryStore(paths.data / "jobs.sqlite", Path(config["output"]))
             result = store.handle(args.command, request)
+        elif args.command in ("contact-history", "agent-copy"):
+            config = read_json(paths.config)
+            if not config:
+                raise ValueError("Complete app setup first.")
+            request = json.load(sys.stdin)
+            if not isinstance(request, dict):
+                raise ValueError("Invalid request.")
+            result = history_request(args.command, request, paths.data / "jobs.sqlite", Path(config["output"]), config.get("store"))
         elif args.command == "call-list":
             result = list_recordings(paths.data)
         elif args.command == "call-process":

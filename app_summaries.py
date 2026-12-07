@@ -352,7 +352,9 @@ class SummaryStore:
                         summary = pending_summary(fingerprint=fingerprint)
                 except ValueError as error:
                     body, digest, fingerprint, summary = None, None, None, pending_summary(str(error))
-                return {"id": key, "title": display_title(message), "timestamp": message["timestamp"],
+                from app_history import contact_key, contact_name, message_kind
+                return {"id": key, "title": display_title(message), "timestamp": message["timestamp"], "kind": message_kind(message),
+                        "contact_name": contact_name(message, contact_key(message, {})),
                         "path": row[1] or "", "text": body, "source_hash": digest, "source_fingerprint": compact(fingerprint) if fingerprint else None, "summary": summary}
             if command == "summary-status":
                 key, row = self.job(request["id"])
