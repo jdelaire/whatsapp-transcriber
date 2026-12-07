@@ -206,6 +206,8 @@ private struct Envelope<Value: Decodable>: Decodable {
 
 private struct Acknowledgement: Decodable, Sendable {}
 
+private struct ContactHistory: Decodable, Sendable { let messages: [ContactMessage] }
+
 private struct TelegramRequest: Encodable {
     var token: String?
     var chatId: String?
@@ -232,9 +234,7 @@ public actor EngineClient: SummaryStoreClient {
         } onCancel: {
             DispatchQueue.global(qos: .utility).async { process.stop() }
         }
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        let response = try decoder.decode(Envelope<Value>.self, from: data)
+        let response = try engineDecoder().decode(Envelope<Value>.self, from: data)
         guard response.ok == true, let value = response.data else {
             throw EngineError.message(response.message ?? "The local engine could not complete this operation.")
         }
@@ -260,6 +260,14 @@ public actor EngineClient: SummaryStoreClient {
         let encoder = JSONEncoder()
         encoder.keyEncodingStrategy = .convertToSnakeCase
         return try await request(command, payload: encoder.encode(payload), type: type)
+    }
+
+    public func contactHistory(key: String) async throws -> [ContactMessage] {
+        try await request("contact-history", payload: JSONEncoder().encode(["key": key]), type: ContactHistory.self).messages
+    }
+
+    public func agentText(ids: [String]) async throws -> AgentCopy {
+        try await request("agent-copy", payload: JSONEncoder().encode(["ids": ids]), type: AgentCopy.self)
     }
 
     public func transcript(id: String) async throws -> TranscriptDetail { try await summaryRequest("transcript", payload: .init(id: id), type: TranscriptDetail.self) }

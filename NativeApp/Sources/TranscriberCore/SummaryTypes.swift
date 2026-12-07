@@ -118,8 +118,12 @@ public struct TranscriptDetail: Codable, Sendable, Equatable {
     public var sourceHash: String?
     public var sourceFingerprint: String?
     public var summary: SummaryRecord
+    public var kind: String?
+    public var contactName: String?
 
-    public init(id: String, title: String, timestamp: String, path: String, text: String?, sourceHash: String?, sourceFingerprint: String? = nil, summary: SummaryRecord = .init()) {
+    public init(id: String, title: String, timestamp: String, path: String, text: String?, sourceHash: String?, sourceFingerprint: String? = nil, summary: SummaryRecord = .init(), kind: String? = nil, contactName: String? = nil) {
+        self.kind = kind
+        self.contactName = contactName
         self.id = id
         self.title = title
         self.timestamp = timestamp

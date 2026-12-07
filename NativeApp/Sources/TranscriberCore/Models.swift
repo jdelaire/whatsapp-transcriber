@@ -24,24 +24,77 @@ public struct Transcript: Codable, Identifiable, Sendable, Equatable {
     public let text: String
     public let path: String
     public var summary: SummaryRecord = .init()
+    public var contactKey: String?
+    public var kind: String?
+    public var duration: Double?
+    public var beforeIDs: [String] = []
 
-    private enum CodingKeys: String, CodingKey { case id, title, timestamp, text, path, summary }
+    private enum CodingKeys: String, CodingKey {
+        case id, title, timestamp, text, path, summary, contactKey, kind, duration
+        case beforeIDs = "beforeIds"
+    }
 
-    public init(id: String, title: String, timestamp: String, text: String, path: String, summary: SummaryRecord = .init()) {
+    public init(id: String, title: String, timestamp: String, text: String, path: String, summary: SummaryRecord = .init(),
+                contactKey: String? = nil, kind: String? = nil, duration: Double? = nil, beforeIDs: [String] = []) {
         self.id = id; self.title = title; self.timestamp = timestamp; self.text = text; self.path = path; self.summary = summary
+        self.contactKey = contactKey; self.kind = kind; self.duration = duration; self.beforeIDs = beforeIDs
     }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         self.init(id: try values.decode(String.self, forKey: .id), title: try values.decode(String.self, forKey: .title),
                   timestamp: try values.decode(String.self, forKey: .timestamp), text: try values.decode(String.self, forKey: .text),
-                  path: try values.decode(String.self, forKey: .path), summary: try values.decodeIfPresent(SummaryRecord.self, forKey: .summary) ?? .init())
+                  path: try values.decode(String.self, forKey: .path), summary: try values.decodeIfPresent(SummaryRecord.self, forKey: .summary) ?? .init(),
+                  contactKey: try values.decodeIfPresent(String.self, forKey: .contactKey), kind: try values.decodeIfPresent(String.self, forKey: .kind),
+                  duration: try values.decodeIfPresent(Double.self, forKey: .duration), beforeIDs: try values.decodeIfPresent([String].self, forKey: .beforeIDs) ?? [])
     }
 
     public var date: Date {
         (try? Date(timestamp, strategy: .iso8601)) ??
         (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(timestamp)) ?? .distantPast
     }
+}
+
+public struct Person: Codable, Identifiable, Sendable, Equatable {
+    public let key: String
+    public let name: String
+    public let count: Int
+    public let calls: Int
+    public let notes: Int
+    public let latest: String
+    public var id: String { key }
+
+    public init(key: String, name: String, count: Int, calls: Int, notes: Int, latest: String) {
+        self.key = key; self.name = name; self.count = count; self.calls = calls; self.notes = notes; self.latest = latest
+    }
+
+    public var date: Date { (try? Date(latest, strategy: .iso8601)) ?? .distantPast }
+}
+
+public struct ContactMessage: Codable, Identifiable, Sendable, Equatable {
+    public let id: String
+    public let kind: String
+    public let timestamp: String
+    public let duration: Double?
+    public let snippet: String
+    public let path: String
+
+    public init(id: String, kind: String, timestamp: String, duration: Double?, snippet: String, path: String) {
+        self.id = id; self.kind = kind; self.timestamp = timestamp; self.duration = duration; self.snippet = snippet; self.path = path
+    }
+
+    public var date: Date { (try? Date(timestamp, strategy: .iso8601)) ?? .distantPast }
+}
+
+public struct AgentCopy: Decodable, Sendable, Equatable {
+    public let text: String
+    public let count: Int
+}
+
+public func engineDecoder() -> JSONDecoder {
+    let decoder = JSONDecoder()
+    decoder.keyDecodingStrategy = .convertFromSnakeCase
+    return decoder
 }
 
 public struct EngineSnapshot: Codable, Sendable, Equatable {
@@ -64,9 +117,10 @@ public struct EngineSnapshot: Codable, Sendable, Equatable {
     public var summarySettings = SummarySettings()
     public var summaryCounts: [String: Int] = [:]
     public var telegramChatId: String?
+    public var people: [Person] = []
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, configured, authenticated, authenticationError, paused, modelReady, workerAlive, connection, processing, counts, recent, modelPath, outputFolder, migrationNeeded, migrationPhase, workerPid, summarySettings, summaryCounts, telegramChatId
+        case schemaVersion, configured, authenticated, authenticationError, paused, modelReady, workerAlive, connection, processing, counts, recent, modelPath, outputFolder, migrationNeeded, migrationPhase, workerPid, summarySettings, summaryCounts, telegramChatId, people
     }
 
     public init(from decoder: any Decoder) throws {
@@ -91,6 +145,7 @@ public struct EngineSnapshot: Codable, Sendable, Equatable {
         summarySettings = try values.decodeIfPresent(SummarySettings.self, forKey: .summarySettings) ?? .init()
         summaryCounts = try values.decodeIfPresent([String: Int].self, forKey: .summaryCounts) ?? [:]
         telegramChatId = try values.decodeIfPresent(String.self, forKey: .telegramChatId)
+        people = try values.decodeIfPresent([Person].self, forKey: .people) ?? []
     }
 
     private init(schemaVersion: Int, configured: Bool, authenticated: Bool, paused: Bool, modelReady: Bool, workerAlive: Bool, connection: String, processing: Bool, counts: [String: Int], recent: [Transcript], modelPath: String, outputFolder: String, migrationNeeded: Bool, migrationPhase: String) {
