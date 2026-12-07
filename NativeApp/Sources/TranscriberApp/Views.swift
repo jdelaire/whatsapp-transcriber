@@ -13,7 +13,7 @@ struct PanelView: View {
             case .settings: PreferencesView(model: model)
             case .telegram: TelegramView(model: model)
             case .detail(let id): TranscriptView(model: model, id: id)
-            case .contact: Text("Loading…").padding(24)
+            case .contact(let key): ContactView(model: model, key: key)
             case .recordings: RecordingsView(model: model)
             }
             if model.route != .inbox && model.calls.isRecording {

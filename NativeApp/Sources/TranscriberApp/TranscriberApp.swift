@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             ("call-failed", { self.model.calls.setPreviewPhase(.idle); self.model.calls.error = "Transcription failed. Your recording is saved."; self.model.calls.pending = [.init(id: "preview", state: "failed", error: "Please retry.")] }),
             ("call-reset", { self.model.calls.error = nil; self.model.calls.pending = [] }),
             ("paused", { self.model.togglePause() }),
+            ("contact", { self.model.openContact(key: "camille", selected: ["sample-call", "sample-french"]) }),
             ("transcript", { self.model.openTranscript(id: self.model.snapshot.recent[0].id) }),
             ("original", { self.model.transcriptVisit.select(.original) }),
             ("setup", { self.model.snapshot.authenticated = false; self.model.snapshot.modelReady = false; self.model.route = .setup }),
