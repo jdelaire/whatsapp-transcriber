@@ -7,18 +7,18 @@ struct PanelView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if model.route != .inbox && model.calls.isRecording {
-                CallRecordingView(calls: model.calls, open: model.openTranscript).padding(16)
-                Divider()
-            }
             switch model.route {
-            case .inbox: InboxView(model: model)
+            case .inbox: HomeView(model: model)
             case .setup: SetupView(model: model)
             case .settings: PreferencesView(model: model)
             case .telegram: TelegramView(model: model)
             case .detail(let id): TranscriptView(model: model, id: id)
             case .contact: Text("Loading…").padding(24)
             case .recordings: RecordingsView(model: model)
+            }
+            if model.route != .inbox && model.calls.isRecording {
+                Divider()
+                CallStatusLine(model: model)
             }
             if let error = model.error {
                 Divider()
@@ -122,50 +122,6 @@ struct CaptureStatusView: View {
     }
 }
 
-struct InboxView: View {
-    let model: AppModel
-
-    var body: some View {
-        VStack(spacing: 0) {
-            PanelHeader(title: "Transcriber", subtitle: "WhatsApp voice notes, in words", settings: { model.route = .settings })
-            CaptureStatusView(title: model.statusTitle, phase: model.phase, busy: model.isBusy)
-            CallRecordingView(calls: model.calls, open: model.openTranscript).padding(.horizontal, 16).padding(.bottom, 12)
-            if model.snapshot.recent.isEmpty {
-                EmptyInboxView(needsSetup: !model.canCapture, setup: { model.route = .setup })
-            } else {
-                HStack {
-                    Text("Recent transcripts")
-                    Spacer()
-                    Text("\(model.snapshot.counts["complete", default: model.snapshot.recent.count]) saved")
-                }.font(.caption2).foregroundStyle(.secondary).padding(.horizontal, 18).padding(.bottom, 5)
-                ForEach(Array(model.snapshot.recent.prefix(3))) { transcript in
-                    TranscriptRow(transcript: transcript, open: { model.openTranscript(id: transcript.id) }, copy: { model.copyForAgent(ids: [transcript.id]) })
-                    if transcript.id != model.snapshot.recent.prefix(3).last?.id { Divider() }
-                }
-            }
-            if let notice = model.notice {
-                Text(notice).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 7)
-            }
-            Divider().padding(.top, 8)
-            HStack(spacing: 8) {
-                if model.canCapture {
-                    Button(model.snapshot.paused ? "Resume transcription" : model.phase == .stopped ? "Resume transcription" : "Pause transcription") {
-                        if model.phase == .stopped && !model.snapshot.paused { model.resume() } else { model.togglePause() }
-                    }.frame(maxWidth: .infinity)
-                } else {
-                    Button("Complete setup") { model.route = .setup }.frame(maxWidth: .infinity)
-                }
-                Button("Open folder") { model.openFolder() }
-            }.buttonStyle(.bordered).controlSize(.regular).disabled(model.isBusy).padding(.horizontal, 16).padding(.vertical, 12)
-            HStack {
-                Text("Processed on this Mac")
-                Spacer()
-                Button("Quit Transcriber") { NSApplication.shared.terminate(nil) }.buttonStyle(.plain).disabled(model.isBusy)
-            }.font(.caption2).foregroundStyle(.secondary).padding(.horizontal, 18).padding(.bottom, 14)
-        }
-    }
-}
-
 struct EmptyInboxView: View {
     let needsSetup: Bool
     let setup: () -> Void
@@ -179,32 +135,6 @@ struct EmptyInboxView: View {
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
             if needsSetup { Button("Set up Transcriber", action: setup).buttonStyle(.borderedProminent).padding(.top, 5) }
         }.padding(.horizontal, 25).padding(.vertical, 25).frame(maxWidth: .infinity)
-    }
-}
-
-struct TranscriptRow: View {
-    let transcript: Transcript
-    let open: () -> Void
-    let copy: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Text(transcript.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                Spacer()
-                Text(transcript.date, style: .relative).font(.caption2).foregroundStyle(.secondary)
-            }
-            if transcript.summary.state == .ready {
-                Text("Summary").font(.caption2).foregroundStyle(.secondary)
-            }
-            Text(transcript.summary.state == .ready ? transcript.summary.bullets.joined(separator: " · ") : transcript.text)
-                .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 7) {
-                Button("Open", action: open)
-                Button("Copy", action: copy)
-                Spacer()
-            }.buttonStyle(.bordered).controlSize(.mini)
-        }.padding(.horizontal, 18).padding(.vertical, 12)
     }
 }
 

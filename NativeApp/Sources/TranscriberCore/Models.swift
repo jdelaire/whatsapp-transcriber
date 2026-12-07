@@ -183,9 +183,22 @@ public struct EngineSnapshot: Codable, Sendable, Equatable {
             Transcript(id: "sample-english", title: "Alex", timestamp: Date.now.addingTimeInterval(-1080).ISO8601Format(), text: "The meeting is tomorrow at ten. I'll send you the address this afternoon.", path: ""),
             Transcript(id: "sample-weekend", title: "Weekend plans", timestamp: Date.now.addingTimeInterval(-2520).ISO8601Format(), text: "I've booked a table for four. See you at seven!", path: "")
         ]
-        state.recent[0].summary = .init(state: .ready, bullets: ["Camille arrive vers 18 h et propose de se retrouver devant le café."], sourceHash: "preview-french", sourceFingerprint: "preview-french")
-        state.recent[1].summary = .init(state: .ready, bullets: ["Meeting tomorrow at 10; Alex will send the address this afternoon."], sourceHash: "preview-english", sourceFingerprint: "preview-english")
-        state.recent[2].summary = .init(state: .ready, bullets: ["Table booked for four at 7."], sourceHash: "preview-weekend", sourceFingerprint: "preview-weekend")
+        let call = Transcript(id: "sample-call", title: "Camille - Call", timestamp: Date.now.addingTimeInterval(-60).ISO8601Format(),
+            text: "[00:00] Camille: Salut, tu m'entends ?\n[00:02] Me: Oui, très bien. Tu arrives à quelle heure ?\n[00:05] Camille: Vers dix-huit heures, devant le café.\n[00:09] Me: Parfait, à tout à l'heure.",
+            path: "", contactKey: "camille", kind: "call", duration: 344, beforeIDs: ["sample-french"])
+        state.recent.insert(call, at: 0)
+        state.recent[1].contactKey = "camille"; state.recent[1].kind = "voice_note"
+        state.recent[2].contactKey = "alex"; state.recent[2].kind = "voice_note"
+        state.recent[3].contactKey = "weekend"; state.recent[3].kind = "voice_note"
+        state.people = [
+            Person(key: "camille", name: "Camille", count: 2, calls: 1, notes: 1, latest: state.recent[0].timestamp),
+            Person(key: "alex", name: "Alex", count: 1, calls: 0, notes: 1, latest: state.recent[2].timestamp),
+            Person(key: "weekend", name: "Weekend plans", count: 1, calls: 0, notes: 1, latest: state.recent[3].timestamp),
+            Person(key: "sam", name: "Sam Rivera", count: 4, calls: 0, notes: 4, latest: Date.now.addingTimeInterval(-86400 * 9).ISO8601Format())
+        ]
+        state.recent[1].summary = .init(state: .ready, bullets: ["Camille arrive vers 18 h et propose de se retrouver devant le café."], sourceHash: "preview-french", sourceFingerprint: "preview-french")
+        state.recent[2].summary = .init(state: .ready, bullets: ["Meeting tomorrow at 10; Alex will send the address this afternoon."], sourceHash: "preview-english", sourceFingerprint: "preview-english")
+        state.recent[3].summary = .init(state: .ready, bullets: ["Table booked for four at 7."], sourceHash: "preview-weekend", sourceFingerprint: "preview-weekend")
         state.summaryCounts = ["total": 3, "ready": 3]
         return state
     }
