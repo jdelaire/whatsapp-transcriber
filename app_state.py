@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from transcriber import Queue, atomic_text, execute, start_process, stop_process
+from app_history import completed_jobs, contact_key, load_lid_map, message_kind, needs_lid_map, notes_before, people
 from app_summaries import display_title, project_summary, read_settings, has_summaries, transcript_body
 from app_telegram import telegram_chat_id
 
@@ -184,15 +185,18 @@ def snapshot(paths, auth_probe=auth_status):
             state["summary_counts"] = {"total": state["counts"].get("complete", 0)}
             if has_summaries(db):
                 state["summary_counts"].update(dict(db.execute("SELECT s.state,count(*) FROM summaries s JOIN jobs j ON j.key=s.job_key WHERE j.state='complete' GROUP BY s.state")))
-            for key, raw, output in db.execute("SELECT key,message,output FROM jobs WHERE state='complete' ORDER BY rowid DESC LIMIT 10"):
-                message = json.loads(raw)
+            rows = completed_jobs(db)
+            lid_map = load_lid_map(config.get("store")) if needs_lid_map(rows) else {}
+            state["people"] = people(rows, lid_map)
+            for index, (key, message, output, _) in enumerate(rows[:10]):
                 path = Path(output or "")
                 if not output or path.suffix != ".txt" or not path.resolve().is_relative_to(Path(config["output"]).resolve()):
                     continue
                 try:
                     with path.open() as handle:
                         text = transcript_body(handle.read(65536)).strip()
-                    state["recent"].append({"id": key, "title": display_title(message),
+                    state["recent"].append({"id": key, "title": display_title(message), "contact_key": contact_key(message, lid_map),
+                                            "kind": message_kind(message), "duration": message.get("duration"), "before_ids": notes_before(rows, index, lid_map),
                                             "timestamp": message["timestamp"], "text": text, "path": str(path),
                                             "summary": project_summary(db, key, output, Path(config["output"]))})
                 except OSError:

@@ -70,6 +70,32 @@ class AppEngineTests(unittest.TestCase):
         self.assertEqual((self.paths.data / "jobs.sqlite").stat().st_mtime_ns, before)
         self.assertEqual({path.name: path.stat().st_mtime_ns for path in self.paths.data.iterdir()}, files)
 
+    def test_snapshot_recent_includes_kind_and_notes_before(self):
+        alice, bob = "123@s.whatsapp.net", "456@s.whatsapp.net"
+        config = initialize(self.paths)
+        queue = Queue(self.paths.data / "jobs.sqlite", START)
+        folder = Path(config["output"])
+        folder.mkdir(parents=True, exist_ok=True)
+        stamps = [("2030-11-04T16:20:00Z", alice), ("2030-11-04T17:01:00Z", alice), ("2030-11-04T16:59:00Z", bob), ("2030-11-04T17:02:00Z", alice), ("2030-11-04T15:00:00Z", alice)]
+        for index, (stamp, jid) in enumerate(stamps):
+            queue.ingest([audio(msg_id=f"N{index}", chat_jid=jid, timestamp=stamp)], "checkpoint")
+        keys = {}
+        for job in queue.pending(0, limit=100):
+            path = folder / (job["message"]["msg_id"] + ".txt")
+            path.write_text("Chat: Alice\nSender: Alice\nReceived: x\nMessage: y\n\nBonjour.\n")
+            keys[job["message"]["msg_id"]] = (job["key"], path)
+        for name in ("N3", "N1", "N0", "N2", "N4"):
+            queue.complete(keys[name][0], str(keys[name][1]))
+        queue.close()
+        state = snapshot(self.paths, auth_probe=lambda _: True)
+        latest = state["recent"][0]
+        self.assertEqual(latest["id"], keys["N3"][0])
+        self.assertEqual(latest["kind"], "voice_note")
+        self.assertEqual(latest["contact_key"], alice)
+        self.assertEqual(latest["before_ids"], [keys["N1"][0]])
+        self.assertEqual(state["recent"][-1]["id"], keys["N4"][0])
+        self.assertEqual(state["people"][0]["key"], alice)
+
     def test_snapshot_includes_uncheckpointed_wal_without_source_writes(self):
         config = initialize(self.paths)
         queue = Queue(self.paths.data / "jobs.sqlite", START)
