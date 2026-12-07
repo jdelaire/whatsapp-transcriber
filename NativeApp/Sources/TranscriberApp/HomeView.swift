@@ -4,6 +4,7 @@ import TranscriberCore
 struct HomeView: View {
     let model: AppModel
     @State private var query = ""
+    @FocusState private var searching: Bool
 
     private var people: [Person] {
         let text = query.trimmingCharacters(in: .whitespaces)
@@ -15,8 +16,8 @@ struct HomeView: View {
         VStack(spacing: 0) {
             HomeHeader(model: model)
             if let latest = model.snapshot.recent.first {
-                LatestCard(model: model, transcript: latest).padding(.horizontal, 12).padding(.bottom, 10)
-                SearchField(text: $query).padding(.horizontal, 12).padding(.bottom, 6)
+                LatestCard(model: model, transcript: latest, copyShortcut: !searching).padding(.horizontal, 12).padding(.bottom, 10)
+                SearchField(text: $query).focused($searching).padding(.horizontal, 12).padding(.bottom, 6)
                 HStack {
                     Text("People")
                     Spacer()
@@ -72,6 +73,7 @@ struct HomeHeader: View {
 struct LatestCard: View {
     let model: AppModel
     let transcript: Transcript
+    let copyShortcut: Bool
 
     private var name: String { model.person(for: transcript.contactKey)?.name ?? transcript.title }
 
@@ -90,7 +92,7 @@ struct LatestCard: View {
                     Label("Copy for agent", systemImage: "doc.on.doc")
                 }
                 .buttonStyle(.borderedProminent).controlSize(.small)
-                .keyboardShortcut("c", modifiers: .command)
+                .keyboardShortcut(copyShortcut ? KeyboardShortcut("c", modifiers: .command) : nil)
                 if !transcript.beforeIDs.isEmpty, let key = transcript.contactKey {
                     Button("+ \(transcript.beforeIDs.count) \(transcript.beforeIDs.count == 1 ? "note" : "notes") before") {
                         model.openContact(key: key, selected: Set([transcript.id] + transcript.beforeIDs))

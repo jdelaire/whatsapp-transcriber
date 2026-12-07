@@ -350,6 +350,7 @@ struct TranscriptView: View {
                     }
                 }.padding(.horizontal, 18).padding(.bottom, 16)
             }.frame(minHeight: 180, maxHeight: 380)
+            NoticeLine(model: model)
             Divider()
             HStack {
                 Button("Copy for agent") { model.copyForAgent(ids: [id]) }.frame(maxWidth: .infinity)

@@ -123,3 +123,10 @@ class AgentCopyTests(unittest.TestCase):
         self.db.commit()
         detail = SummaryStore(self.root / "jobs.sqlite", self.root).handle("transcript", {"id": "call:1"})
         self.assertEqual((detail["kind"], detail["contact_name"]), ("call", "Julien CBD"))
+
+
+class LidLoadingTests(unittest.TestCase):
+    def test_lid_map_needed_for_call_contact_jid(self):
+        from app_history import needs_lid_map
+        db = jobs_db({"source": "call", "chat_jid": "local-calls@local", "contact_jid": "5@lid", "chat_name": "A", "timestamp": "2026-12-07T10:00:00Z"})
+        self.assertTrue(needs_lid_map(completed_jobs(db)))

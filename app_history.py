@@ -19,8 +19,12 @@ def load_lid_map(store):
         return {}
 
 
+def effective_jid(message):
+    return message.get("contact_jid") or message.get("chat_jid") or message.get("output_chat_jid") or ""
+
+
 def contact_key(message, lid_map):
-    jid = message.get("contact_jid") or message.get("chat_jid") or message.get("output_chat_jid") or ""
+    jid = effective_jid(message)
     if jid.endswith("@lid"):
         phone = lid_map.get(jid.split("@")[0])
         if phone:
@@ -56,7 +60,7 @@ def completed_jobs(db):
 
 
 def needs_lid_map(rows):
-    return any((row[1].get("chat_jid") or "").endswith("@lid") for row in rows)
+    return any(effective_jid(row[1]).endswith("@lid") for row in rows)
 
 
 def contact_name(message, key):

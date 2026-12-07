@@ -17,7 +17,7 @@ struct CallStatusLine: View {
                 }.font(.caption)
             }
             if let error = calls.error {
-                Text(error).font(.caption).foregroundStyle(.orange).lineLimit(2).textSelection(.enabled)
+                Text(error).font(.caption).foregroundStyle(.orange).lineLimit(2)
             }
             if !calls.pending.isEmpty && calls.phase == .idle {
                 Button {
