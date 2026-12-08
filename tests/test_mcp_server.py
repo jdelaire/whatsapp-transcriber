@@ -125,15 +125,17 @@ class StdioTests(ArchiveFixture):
                  {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "search_transcripts", "arguments": {"query": "stock"}}},
                  {"jsonrpc": "2.0", "id": 4, "method": "resources/list"}]
         before = self.db.execute("SELECT count(*) FROM jobs").fetchone()
-        process = subprocess.run([sys.executable, str(ROOT / "mcp_server.py"), "--data-root", str(self.data)], cwd=ROOT,
-                                 input="\n".join(json.dumps(line) for line in lines) + "\nnot json\n", capture_output=True, text=True, timeout=30)
-        replies = [json.loads(line) for line in process.stdout.splitlines()]
-        self.assertEqual([reply["id"] for reply in replies], [1, 2, 3, 4, None])
-        self.assertEqual(replies[0]["result"]["protocolVersion"], "2025-06-18")
-        self.assertEqual(len(replies[1]["result"]["tools"]), 4)
-        self.assertEqual(json.loads(replies[2]["result"]["content"][0]["text"])["results"][0]["id"], "n1")
-        self.assertEqual((replies[3]["error"]["code"], replies[4]["error"]["code"]), (-32601, -32700))
-        self.assertEqual(self.db.execute("SELECT count(*) FROM jobs").fetchone(), before)
+        for entry in (["mcp_server.py"], ["app_engine.py", "mcp"]):
+            with self.subTest(entry=entry):
+                process = subprocess.run([sys.executable, *entry, "--data-root", str(self.data)], cwd=ROOT,
+                                         input="\n".join(json.dumps(line) for line in lines) + "\nnot json\n", capture_output=True, text=True, timeout=30)
+                replies = [json.loads(line) for line in process.stdout.splitlines()]
+                self.assertEqual([reply["id"] for reply in replies], [1, 2, 3, 4, None])
+                self.assertEqual(replies[0]["result"]["protocolVersion"], "2025-06-18")
+                self.assertEqual(len(replies[1]["result"]["tools"]), 4)
+                self.assertEqual(json.loads(replies[2]["result"]["content"][0]["text"])["results"][0]["id"], "n1")
+                self.assertEqual((replies[3]["error"]["code"], replies[4]["error"]["code"]), (-32601, -32700))
+                self.assertEqual(self.db.execute("SELECT count(*) FROM jobs").fetchone(), before)
 
 
 if __name__ == "__main__":

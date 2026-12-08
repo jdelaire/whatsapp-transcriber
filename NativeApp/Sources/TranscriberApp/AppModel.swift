@@ -44,6 +44,7 @@ final class AppModel {
     private let preview: Bool
     private let isolated: Bool
     private let location: EngineLocation
+    var engineLocation: EngineLocation { location }
     private let client: EngineClient
     private var worker: EngineProcess?
     private var pairing: EngineProcess?

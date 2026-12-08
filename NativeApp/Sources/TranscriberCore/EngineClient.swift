@@ -15,6 +15,26 @@ public struct EngineLocation: Sendable {
     public func arguments(_ command: String, extra: [String] = []) -> [String] {
         [command, "--tools", tools.path] + (dataRoot.map { ["--data-root", $0.path] } ?? []) + extra
     }
+
+    public var mcpArguments: [String] {
+        ["mcp"] + (dataRoot.map { ["--data-root", $0.path] } ?? [])
+    }
+
+    public var claudeCodeCommand: String {
+        (["claude", "mcp", "add", "--scope", "user", "transcriber", "--", executable.path] + mcpArguments).map(Self.shellQuoted).joined(separator: " ")
+    }
+
+    public var mcpConfigJSON: String {
+        let config: [String: Any] = ["mcpServers": ["transcriber": ["command": executable.path, "args": mcpArguments]]]
+        let data = (try? JSONSerialization.data(withJSONObject: config, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data()
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    static func shellQuoted(_ value: String) -> String {
+        let safe = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./=:@")
+        if !value.isEmpty && value.unicodeScalars.allSatisfy(safe.contains) { return value }
+        return "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
 }
 
 final class ProcessData: @unchecked Sendable {

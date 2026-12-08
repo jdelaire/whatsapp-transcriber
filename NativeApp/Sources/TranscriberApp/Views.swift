@@ -263,6 +263,7 @@ struct PreferencesContent: View {
             }.padding(12).background(.quaternary.opacity(0.65), in: RoundedRectangle(cornerRadius: 8)).disabled(model.isBusy)
             TelegramSettingsRow(chatID: model.telegramChatID, open: { model.route = .telegram })
                 .disabled(model.isBusy)
+            AgentAccessRow(location: model.engineLocation)
             UpdateSettingsView(updates: model.updates)
                 .disabled(model.isBusy)
             SummarySettingsView(model: model)
@@ -353,7 +354,7 @@ struct TranscriptView: View {
             NoticeLine(model: model)
             Divider()
             HStack {
-                Button("Copy for agent") { model.copyForAgent(ids: [id]) }.frame(maxWidth: .infinity)
+                Button("Copy") { model.copyForAgent(ids: [id]) }.frame(maxWidth: .infinity)
                     .buttonStyle(.borderedProminent)
                     .disabled(model.transcriptVisit.detail?.text == nil)
                 Button("Done", action: model.closeDetail)

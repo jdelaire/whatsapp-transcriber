@@ -89,7 +89,7 @@ struct LatestCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
                 Button { model.copyForAgent(ids: [transcript.id]) } label: {
-                    Label("Copy for agent", systemImage: "doc.on.doc")
+                    Label("Copy", systemImage: "doc.on.doc")
                 }
                 .buttonStyle(.borderedProminent).controlSize(.small)
                 .keyboardShortcut(copyShortcut ? KeyboardShortcut("c", modifiers: .command) : nil)

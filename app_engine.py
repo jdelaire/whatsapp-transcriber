@@ -11,6 +11,7 @@ from app_state import Paths, Migration, initialize, snapshot, set_paused, verify
 from app_pairing import Pairing
 from app_history import handle as history_request
 from app_recordings import list_recordings, process_recording
+import mcp_server
 import transcriber
 from app_summaries import SummaryStore
 from app_telegram import TelegramError, run_delivery, update_settings
@@ -96,6 +97,9 @@ def pair(paths, phone):
 
 
 def main():
+    if sys.argv[1:2] == ["mcp"]:
+        mcp_server.main(sys.argv[2:])
+        return
     os.umask(0o077)
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: transcriber.STOP.set())

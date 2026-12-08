@@ -20,7 +20,7 @@ The screenshot uses sample data.
 
 ### Copy for an agent
 
-The menu opens on the latest message, with **Copy for agent** (⌘C). Below it, everyone who sent you voice notes or called you is listed newest first; type in the search field to filter by name. Open a person to see all their messages, tick several and choose **Copy**. Copied text starts each message with a header such as `## Julien · Call · Dec 7, 17:12 (5:41)` so an agent knows who said it, when, and how. It always copies the original transcript, never the summary. When the latest person sent other notes in the 30 minutes before, **+ N notes before** opens them preselected. Calls open as a conversation, with your lines on the right.
+The menu opens on the latest message, with **Copy** (⌘C). Below it, everyone who sent you voice notes or called you is listed newest first; type in the search field to filter by name. Open a person to see all their messages, tick several and choose **Copy**. Copied text starts each message with a header such as `## Julien · Call · Dec 7, 17:12 (5:41)` so an agent knows who said it, when, and how. It always copies the original transcript, never the summary. When the latest person sent other notes in the 30 minutes before, **+ N notes before** opens them preselected. Calls open as a conversation, with your lines on the right.
 
 Call recording sits on one line at the bottom of the menu: the auto-record switch and **Record**. While a call records, the timer and **Stop & transcribe** stay visible on every screen. Pause, Open transcripts folder and Quit are in the gear menu.
 
@@ -42,28 +42,21 @@ Use **Manage → Disconnect** to stop forwarding. Changing the chat or bot start
 
 An existing installation of the command-line receiver can be migrated without pairing again. The app preserves its model, linked account, queue, starting date and transcripts, and backs up the old startup configuration before taking over.
 
-### Agent access over MCP (prototype)
+### Agent access over MCP
 
-`mcp_server.py` lets MCP clients such as Claude Code and Claude Desktop read your transcripts. It runs from source with the system Python, uses only the standard library, and opens the app's database read-only. It is not bundled in the app yet.
+Coming in the next release; version 1.5.0 does not include it. AI apps that support MCP, such as Claude Code and Claude Desktop, can read your transcripts through the app's bundled engine. Move Transcriber to Applications first, then open **Settings → Agent access**:
 
-```sh
-claude mcp add transcriber -- python3 /absolute/path/to/whatsapp-transcriber/mcp_server.py
-```
+- **Claude Code command** copies `claude mcp add --scope user transcriber -- …/WAEngine mcp`. Paste it in Terminal.
+- **JSON config** copies an `mcpServers` entry for Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json`) or any other MCP client.
 
-For Claude Desktop, add this to `~/Library/Application Support/Claude/claude_desktop_config.json`:
-
-```json
-{"mcpServers": {"transcriber": {"command": "/usr/bin/python3", "args": ["/absolute/path/to/whatsapp-transcriber/mcp_server.py"]}}}
-```
-
-Tools:
+The server opens the app's database read-only and offers four tools:
 
 - `list_contacts`: people with voice notes or calls, with counts.
 - `list_messages`: message IDs and metadata, filtered by contact, kind or date. Set `include_preview` to add summary bullets and a snippet.
-- `read_transcripts`: full original transcripts with the same headers as **Copy for agent**. Long text continues with `next_offset`.
-- `search_transcripts`: case-insensitive text search, scanning 400 transcripts per call. Pass `next_cursor` to continue.
+- `read_transcripts`: full original transcripts with the same headers as **Copy**. Long text continues with `next_offset`.
+- `search_transcripts`: case-insensitive text search, scanning up to 400 transcripts per call. Pass `next_cursor` to continue.
 
-Pass `--data-root` to use a different data folder. The client sends any transcript text it reads to its model provider. Registering the server opts you in to that.
+Any transcript text the client reads is sent to its model provider. Adding the server opts you in to that. If you move the app, copy the setup again and replace the old entry. If you registered the source version, run `claude mcp remove transcriber` in that project first. From source, run `python3 mcp_server.py` with an optional `--data-root`.
 
 ## Privacy and local files
 

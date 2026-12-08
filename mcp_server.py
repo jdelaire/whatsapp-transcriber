@@ -317,10 +317,10 @@ def serve(archive, source=sys.stdin, sink=sys.stdout):
             sink.flush()
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description="MCP server exposing local WhatsApp Transcriber transcripts")
     parser.add_argument("--data-root", default=str(Path.home() / "Library/Application Support/WhatsAppTranscriber"))
-    serve(Archive(Path(parser.parse_args().data_root).expanduser()))
+    serve(Archive(Path(parser.parse_args(argv).data_root).expanduser()))
 
 
 if __name__ == "__main__":
