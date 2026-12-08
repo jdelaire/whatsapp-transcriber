@@ -2,7 +2,7 @@
 
 A native menu bar app that automatically transcribes incoming WhatsApp voice notes and audio attachments. English and French are detected automatically. Whisper runs on your Mac, with no paid API or remote speech processing.
 
-[Download version 1.5.0, build 8](https://github.com/jdelaire/whatsapp-transcriber/releases/tag/v1.5.0)
+[Download version 1.6.0, build 9](https://github.com/jdelaire/whatsapp-transcriber/releases/tag/v1.6.0)
 
 Apple Silicon, macOS 15 or later. The app bundles its tools and Python runtime, so Homebrew, Python and Terminal are not required to use it. The app is signed with Developer ID and notarized by Apple.
 
@@ -12,7 +12,7 @@ The screenshot uses sample data.
 
 ## Get started
 
-1. Download [Transcriber-1.5.0-arm64.zip](https://github.com/jdelaire/whatsapp-transcriber/releases/download/v1.5.0/Transcriber-1.5.0-arm64.zip), extract it and move `Transcriber.app` to Applications.
+1. Download [Transcriber-1.6.0-arm64.zip](https://github.com/jdelaire/whatsapp-transcriber/releases/download/v1.6.0/Transcriber-1.6.0-arm64.zip), extract it and move `Transcriber.app` to Applications.
 2. Open the app, then click the waveform in the menu bar.
 3. Download the 488 MB speech model. The app checks its size and SHA-256 before using it.
 4. Enter your WhatsApp number with its country code and request a linking code. On your phone, open WhatsApp, Settings, Linked devices, Link a device, Link with phone number. Enter the code shown by Transcriber.
@@ -44,7 +44,7 @@ An existing installation of the command-line receiver can be migrated without pa
 
 ### Agent access over MCP
 
-Coming in the next release; version 1.5.0 does not include it. AI apps that support MCP, such as Claude Code and Claude Desktop, can read your transcripts through the app's bundled engine. Move Transcriber to Applications first, then open **Settings → Agent access**:
+Starting with 1.6.0, AI apps that support MCP, such as Claude Code and Claude Desktop, can read your transcripts through the app's bundled engine. Move Transcriber to Applications first, then open **Settings → Agent access**:
 
 - **Copy command** copies a terminal command that registers the server for all projects in Claude Code, Codex, Gemini CLI or VS Code. Paste it in Terminal.
 - **Copy JSON config** copies an `mcpServers` entry for Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json`), Cursor (`~/.cursor/mcp.json`) or any other MCP client.
@@ -95,17 +95,17 @@ python3 scripts/build_app.py
 
 The builder freezes the engine, compiles the native app, audits every Mach-O dependency and deployment target, signs nested helpers before the app, and packages source materials. It rejects personal build paths in the final bundle. Notarization and stapling require an Apple Developer ID and account access.
 
-Sparkle is pinned in `NativeApp/Package.resolved`. The builder embeds its framework and signs its nested helpers before signing the app. Local builds default to version 1.5.0, build 8. Override these with `--version`, `--build-number` and `--output-dir`. Building summaries requires a macOS 26 or later SDK; the framework is weak-linked to preserve the macOS 15 deployment target.
+Sparkle is pinned in `NativeApp/Package.resolved`. The builder embeds its framework and signs its nested helpers before signing the app. Local builds default to version 1.6.0, build 9. Override these with `--version`, `--build-number` and `--output-dir`. Building summaries requires a macOS 26 or later SDK; the framework is weak-linked to preserve the macOS 15 deployment target.
 
 To prepare a release locally, use an existing notarytool Keychain profile:
 
 ```sh
-python3 scripts/prepare_release.py --version 1.5.0 --build-number 8 \
-  --keychain-profile YOUR_PROFILE --output-dir dist/1.5.0 \
+python3 scripts/prepare_release.py --version 1.6.0 --build-number 9 \
+  --keychain-profile YOUR_PROFILE --output-dir dist/1.6.0 \
   --build-root /private/tmp/agent-builds/transcriber-release
 ```
 
-The output directory must be empty. Each release must increase the numeric build number. This command requires Developer ID signing, notarizes and staples the app, creates the final ZIP, generates and verifies its signed appcast, then writes SHA-256 hashes. Record the artifact checks in `verification.json` and include its hash in `SHA256SUMS.txt`. Upload all five files together to the matching GitHub release tag, such as `v1.5.0`, and mark it as latest. The stable feed is `https://github.com/jdelaire/whatsapp-transcriber/releases/latest/download/appcast.xml`. Enclosure URLs point to immutable version tags.
+The output directory must be empty. Each release must increase the numeric build number. This command requires Developer ID signing, notarizes and staples the app, creates the final ZIP, generates and verifies its signed appcast, then writes SHA-256 hashes. Record the artifact checks in `verification.json` and include its hash in `SHA256SUMS.txt`. Upload all five files together to the matching GitHub release tag, such as `v1.6.0`, and mark it as latest. The stable feed is `https://github.com/jdelaire/whatsapp-transcriber/releases/latest/download/appcast.xml`. Enclosure URLs point to immutable version tags.
 
 `build-support/sparkle.json` pins the public update key and Keychain account `com.jdelaire.transcriber.sparkle`. The private Ed25519 key remains in the build machine's login Keychain. Back it up securely before moving build machines. Release preparation fails if that account's key does not match the public key. Do not generate a replacement key for an existing release line. Source materials include Sparkle's license and application integration; Swift Package Manager downloads the pinned, checksum-verified upstream binary.
 

@@ -1,5 +1,17 @@
 # Transcriber releases
 
+## 1.6.0, build 9
+
+AI apps can now read your transcripts directly. Transcriber includes a local MCP server, so Claude Code, Codex, Gemini CLI, VS Code, Claude Desktop, Cursor and other MCP clients can list your contacts, browse messages, read full transcripts and search them. Open **Settings → Agent access** and choose **Copy command** for a terminal command, or **Copy JSON config** for apps configured through a file. Move Transcriber to Applications first so the copied path keeps working.
+
+The server runs on your Mac and opens the app's data read-only. Any transcript text an AI app reads is sent to that app's model provider; adding the server opts you in to that. Searches scan a bounded batch per call and long transcripts arrive in parts, so large archives stay responsive.
+
+**Copy for agent** is now **Copy**. It works the same way, with ⌘C.
+
+Requires an Apple Silicon Mac with macOS 15 or later. Automatic summaries require macOS 26 or later with Apple Intelligence ready.
+
+Update through Settings → Check for Updates, or download the application ZIP below.
+
 ## 1.5.0, build 8
 
 The menu is rebuilt around copying transcripts into an AI agent. It opens on your latest message with **Copy for agent** (⌘C). Below it, everyone who sent you voice notes or called you is listed newest first, with a search field. Open a person to see their whole history, tick several messages and copy them together. Older messages are no longer limited to the last three.
