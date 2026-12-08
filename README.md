@@ -46,8 +46,8 @@ An existing installation of the command-line receiver can be migrated without pa
 
 Coming in the next release; version 1.5.0 does not include it. AI apps that support MCP, such as Claude Code and Claude Desktop, can read your transcripts through the app's bundled engine. Move Transcriber to Applications first, then open **Settings → Agent access**:
 
-- **Claude Code command** copies `claude mcp add --scope user transcriber -- …/WAEngine mcp`. Paste it in Terminal.
-- **JSON config** copies an `mcpServers` entry for Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json`) or any other MCP client.
+- **Copy command** copies a terminal command that registers the server for all projects in Claude Code, Codex, Gemini CLI or VS Code. Paste it in Terminal.
+- **Copy JSON config** copies an `mcpServers` entry for Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json`), Cursor (`~/.cursor/mcp.json`) or any other MCP client.
 
 The server opens the app's database read-only and offers four tools:
 

@@ -9,13 +9,17 @@ struct AgentAccessRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Agent access · Copy setup").font(.system(size: 12))
-                Text("Let AI apps such as Claude read your transcripts over MCP. Text they read is sent to their model provider.")
+                Text("Agent access").font(.system(size: 12))
+                Text("Let AI apps read your transcripts over MCP. Copy a terminal command, or the JSON config for Claude Desktop, Cursor and other apps. Text they read is sent to their model provider.")
                     .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 8) {
-                Button(copied == "command" ? "Copied" : "Claude Code command") { copy(location.claudeCodeCommand, as: "command") }
-                Button(copied == "json" ? "Copied" : "JSON config") { copy(location.mcpConfigJSON, as: "json") }
+                Menu(copied == "command" ? "Copied" : "Copy command") {
+                    ForEach(AgentHarness.allCases, id: \.self) { harness in
+                        Button(harness.rawValue) { copy(location.setupCommand(for: harness), as: "command") }
+                    }
+                }.fixedSize()
+                Button(copied == "json" ? "Copied" : "Copy JSON config") { copy(location.mcpConfigJSON, as: "json") }
             }.controlSize(.small)
             if !location.executable.path.hasPrefix("/Applications/") {
                 Label("Move Transcriber to Applications first so this path keeps working.", systemImage: "exclamationmark.triangle")

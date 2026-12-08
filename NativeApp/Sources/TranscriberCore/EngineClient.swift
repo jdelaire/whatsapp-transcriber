@@ -1,6 +1,13 @@
 import Foundation
 import Darwin
 
+public enum AgentHarness: String, CaseIterable, Sendable {
+    case claudeCode = "Claude Code"
+    case codex = "Codex"
+    case gemini = "Gemini CLI"
+    case vsCode = "VS Code"
+}
+
 public struct EngineLocation: Sendable {
     public let executable: URL
     public let tools: URL
@@ -20,14 +27,24 @@ public struct EngineLocation: Sendable {
         ["mcp"] + (dataRoot.map { ["--data-root", $0.path] } ?? [])
     }
 
-    public var claudeCodeCommand: String {
-        (["claude", "mcp", "add", "--scope", "user", "transcriber", "--", executable.path] + mcpArguments).map(Self.shellQuoted).joined(separator: " ")
+    public func setupCommand(for harness: AgentHarness) -> String {
+        let parts: [String]
+        switch harness {
+        case .claudeCode: parts = ["claude", "mcp", "add", "--scope", "user", "transcriber", "--", executable.path] + mcpArguments
+        case .codex: parts = ["codex", "mcp", "add", "transcriber", "--", executable.path] + mcpArguments
+        case .gemini: parts = ["gemini", "mcp", "add", "--scope", "user", "transcriber", executable.path, "mcp"] + (dataRoot.map { ["--", "--data-root", $0.path] } ?? [])
+        case .vsCode: parts = ["code", "--add-mcp", Self.json(["name": "transcriber", "command": executable.path, "args": mcpArguments], pretty: false)]
+        }
+        return parts.map(Self.shellQuoted).joined(separator: " ")
     }
 
     public var mcpConfigJSON: String {
-        let config: [String: Any] = ["mcpServers": ["transcriber": ["command": executable.path, "args": mcpArguments]]]
-        let data = (try? JSONSerialization.data(withJSONObject: config, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])) ?? Data()
-        return String(decoding: data, as: UTF8.self)
+        Self.json(["mcpServers": ["transcriber": ["command": executable.path, "args": mcpArguments]]], pretty: true)
+    }
+
+    static func json(_ value: [String: Any], pretty: Bool) -> String {
+        let options: JSONSerialization.WritingOptions = pretty ? [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes] : [.sortedKeys, .withoutEscapingSlashes]
+        return String(decoding: (try? JSONSerialization.data(withJSONObject: value, options: options)) ?? Data(), as: UTF8.self)
     }
 
     static func shellQuoted(_ value: String) -> String {
