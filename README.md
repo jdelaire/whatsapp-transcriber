@@ -42,6 +42,29 @@ Use **Manage → Disconnect** to stop forwarding. Changing the chat or bot start
 
 An existing installation of the command-line receiver can be migrated without pairing again. The app preserves its model, linked account, queue, starting date and transcripts, and backs up the old startup configuration before taking over.
 
+### Agent access over MCP (prototype)
+
+`mcp_server.py` lets MCP clients such as Claude Code and Claude Desktop read your transcripts. It runs from source with the system Python, uses only the standard library, and opens the app's database read-only. It is not bundled in the app yet.
+
+```sh
+claude mcp add transcriber -- python3 /absolute/path/to/whatsapp-transcriber/mcp_server.py
+```
+
+For Claude Desktop, add this to `~/Library/Application Support/Claude/claude_desktop_config.json`:
+
+```json
+{"mcpServers": {"transcriber": {"command": "/usr/bin/python3", "args": ["/absolute/path/to/whatsapp-transcriber/mcp_server.py"]}}}
+```
+
+Tools:
+
+- `list_contacts`: people with voice notes or calls, with counts.
+- `list_messages`: message IDs and metadata, filtered by contact, kind or date. Set `include_preview` to add summary bullets and a snippet.
+- `read_transcripts`: full original transcripts with the same headers as **Copy for agent**. Long text continues with `next_offset`.
+- `search_transcripts`: case-insensitive text search, scanning 400 transcripts per call. Pass `next_cursor` to continue.
+
+Pass `--data-root` to use a different data folder. The client sends any transcript text it reads to its model provider. Registering the server opts you in to that.
+
 ## Privacy and local files
 
 WhatsApp linking and receiving messages require an internet connection. Speech processing stays on your Mac. No OpenAI API key or other paid transcription service is used.
