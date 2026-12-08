@@ -1,5 +1,13 @@
 # Transcriber releases
 
+## 1.6.1, build 10
+
+Settings → Agent access no longer asks you to move Transcriber when it is already in the Applications folder inside your home folder. The warning now appears only when the app runs from a temporary location such as Downloads.
+
+Requires an Apple Silicon Mac with macOS 15 or later. Automatic summaries require macOS 26 or later with Apple Intelligence ready.
+
+Update through Settings → Check for Updates, or download the application ZIP below.
+
 ## 1.6.0, build 9
 
 AI apps can now read your transcripts directly. Transcriber includes a local MCP server, so Claude Code, Codex, Gemini CLI, VS Code, Claude Desktop, Cursor and other MCP clients can list your contacts, browse messages, read full transcripts and search them. Open **Settings → Agent access** and choose **Copy command** for a terminal command, or **Copy JSON config** for apps configured through a file. Move Transcriber to Applications first so the copied path keeps working.
