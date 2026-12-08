@@ -21,8 +21,8 @@ struct AgentAccessRow: View {
                 }.fixedSize()
                 Button(copied == "json" ? "Copied" : "Copy JSON config") { copy(location.mcpConfigJSON, as: "json") }
             }.controlSize(.small)
-            if !location.executable.path.hasPrefix("/Applications/") {
-                Label("Move Transcriber to Applications first so this path keeps working.", systemImage: "exclamationmark.triangle")
+            if !location.isInstalled() {
+                Label("Move Transcriber to an Applications folder first so this path keeps working.", systemImage: "exclamationmark.triangle")
                     .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }

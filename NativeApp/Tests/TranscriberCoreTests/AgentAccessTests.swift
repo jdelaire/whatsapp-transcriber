@@ -24,3 +24,10 @@ import Testing
     let isolated = EngineLocation(bundle: URL(fileURLWithPath: "/Applications/Transcriber.app"), dataRoot: URL(fileURLWithPath: "/tmp/d"))
     #expect(isolated.setupCommand(for: .gemini).hasSuffix("WAEngine mcp -- --data-root /tmp/d"))
 }
+
+@Test func installedInSystemOrUserApplications() {
+    let home = URL(fileURLWithPath: "/Users/me")
+    #expect(EngineLocation(bundle: URL(fileURLWithPath: "/Applications/Transcriber.app")).isInstalled(home: home))
+    #expect(EngineLocation(bundle: URL(fileURLWithPath: "/Users/me/Applications/Transcriber.app")).isInstalled(home: home))
+    #expect(!EngineLocation(bundle: URL(fileURLWithPath: "/Users/me/Downloads/Transcriber.app")).isInstalled(home: home))
+}

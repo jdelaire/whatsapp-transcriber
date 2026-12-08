@@ -23,6 +23,11 @@ public struct EngineLocation: Sendable {
         [command, "--tools", tools.path] + (dataRoot.map { ["--data-root", $0.path] } ?? []) + extra
     }
 
+    public func isInstalled(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Bool {
+        let path = executable.standardizedFileURL.path
+        return ["/Applications/", home.standardizedFileURL.path + "/Applications/"].contains { path.hasPrefix($0) }
+    }
+
     public var mcpArguments: [String] {
         ["mcp"] + (dataRoot.map { ["--data-root", $0.path] } ?? [])
     }
